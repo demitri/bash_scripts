@@ -23,3 +23,13 @@ cd() {
         builtin cd "$@"
     fi
 }
+
+#
+# Print the git remote URL from anywhere inside a repo.
+# Uses "origin" if present, otherwise the first remote.
+#
+giturl ()
+{
+    git rev-parse --is-inside-work-tree >/dev/null 2>&1 || { echo "not a git repo" >&2; return 1; }
+    git remote get-url "$(git remote | grep -qx origin && echo origin || git remote | head -n1)"
+}
