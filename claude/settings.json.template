@@ -1,0 +1,41 @@
+{
+  "cleanupPeriodDays": 99999,
+  "attribution": {
+    "commit": "",
+    "pr": ""
+  },
+  "permissions": {
+    "allow": [
+      "Bash(pushover *)"
+    ],
+    "defaultMode": "auto"
+  },
+  "model": "fable",
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "d=\"${CLAUDE_PROJECT_DIR:-$PWD}\"; slug=$(printf '%s' \"$d\" | sed 's#/#-#g'); f=\"$HOME/.claude/projects/$slug/memory/MEMORY.md\"; s=$(stat -f%z \"$f\" 2>/dev/null || stat -c%s \"$f\" 2>/dev/null || echo 0); if [ \"$s\" -gt 24000 ]; then printf '{\"systemMessage\":\"MEMORY.md is %dkB (>24kB; hard truncation at 25kB) — compact it: move detail to topic files, drop resolved entries (see header convention)\"}' $((s/1024)); fi",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  },
+  "statusLine": {
+    "type": "command",
+    "command": "bash __HOME__/.claude/statusline-command.sh"
+  },
+  "enabledPlugins": {
+    "clangd-lsp@claude-plugins-official": true
+  },
+  "alwaysThinkingEnabled": true,
+  "effortLevel": "high",
+  "tui": "default",
+  "skipDangerousModePermissionPrompt": true,
+  "skipWorkflowUsageWarning": true,
+  "remoteControlAtStartup": true,
+  "agentPushNotifEnabled": true
+}
