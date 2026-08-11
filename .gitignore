@@ -1,0 +1,6 @@
+# Machine-local override files — customize these on each machine, never commit them
+# (Empty stubs are committed to document the pattern; force-add if you need to update a stub)
+bash_scripts/*_local.sh
+
+.DS_Store
+

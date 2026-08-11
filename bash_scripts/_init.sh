@@ -2,25 +2,27 @@
 DIR=$HOME/.bash_scripts
 
 source $DIR/aliases.sh
-#source $HOME/.bash_scripts/autocomplete.sh
+[ -f $DIR/aliases_local.sh ] && source $DIR/aliases_local.sh
 
-# Autocomplete
-#
+# Autocomplete — enabled/ contains only symlinks into available/
 # Note: 'source' only takes one argument, '*' doesn't expand as you would think here.
-#source $HOME/.bash_scripts/autocomplete/autocomplete*.sh
 for f in $DIR/autocomplete/enabled/autocomplete*sh; do source $f; done
 
 # Environment variables
 source $DIR/environment.sh
+[ -f $DIR/environment_local.sh ] && source $DIR/environment_local.sh
 
 source $DIR/functions.sh
+[ -f $DIR/functions_local.sh ] && source $DIR/functions_local.sh
 
 # Paths
 source $DIR/path.sh
+[ -f $DIR/path_local.sh ] && source $DIR/path_local.sh
 
 # Prompt
 # (see for reference: http://bash-hackers.org/wiki/doku.php/scripting/terminalcodes )
 source $DIR/prompt.sh
+[ -f $DIR/prompt_local.sh ] && source $DIR/prompt_local.sh
 
 # enable bash-completions
 if [ -f "/usr/local/bash-completion/etc/profile.d/bash_completion.sh" ] ; then
