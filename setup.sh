@@ -129,6 +129,8 @@ else
             else
                 warn "enabled/$name has no counterpart in available/ — machine-local script? Consider moving it to available/ and symlinking."
             fi
+        else
+            warn "enabled/$name is neither a regular file nor a symlink — not touched, but it does not belong here"
         fi
     done
 fi
@@ -141,7 +143,8 @@ case "$(uname -s)" in
 esac
 
 hook='source $HOME/.bash_scripts/_init.sh'
-if [ -f "$startup_file" ] && grep -q '\.bash_scripts/_init\.sh' "$startup_file"; then
+# The [^#]* anchor keeps commented-out hook lines from counting as installed.
+if [ -f "$startup_file" ] && grep -q '^[^#]*\.bash_scripts/_init\.sh' "$startup_file"; then
     :   # already hooked in
 else
     [ -e "$startup_file" ] && backup "$startup_file"
