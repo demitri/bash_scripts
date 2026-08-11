@@ -38,6 +38,30 @@ A common setup is to place environment files (e.g. alias definitions, paths) dir
 
 Also included is a template file for a `.ssh/config` with my standard settings.
 
+### Claude Code Configuration
+
+The `claude/` directory contains portable Claude Code configuration:
+
+- `CLAUDE.md` — global instructions, including the code review protocol (copy to `~/.claude/`)
+- `statusline-command.sh` — custom status line script (copy to `~/.claude/`)
+- `settings.json.template` — portable settings (copy to `~/.claude/settings.json`, replace `__HOME__` with your actual home path)
+
+### Machine-Specific Overrides
+
+Each core file has an optional `_local` counterpart for anything that shouldn't be committed — API keys, machine-specific paths, host-only aliases, etc.:
+
+- `aliases_local.sh`
+- `environment_local.sh`
+- `functions_local.sh`
+- `path_local.sh`
+- `prompt_local.sh`
+
+`_init.sh` sources each one immediately after its core counterpart, if it exists. Empty stubs are committed to document the pattern, but the files are gitignored — edit them freely on each machine.
+
+### Autocomplete
+
+All autocomplete scripts live in `bash_scripts/autocomplete/available/`; the `enabled/` directory holds only symlinks into `available/`, and `_init.sh` sources whatever is in `enabled/`. To enable a script on a machine, symlink it; machine-only scripts can be dropped directly into `available/` and symlinked the same way.
+
 ### Caveats
 
 These settings are mine and largely customized for my environment and preferences. This repository is not intended to be a general setup for everybody, and one should use caution in copying it wholesale. You should probably assume extreme malicious intent and read through the files - installing something like this can potentially give someone full access to your system.
