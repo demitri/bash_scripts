@@ -1,0 +1,186 @@
+#!/bin/bash
+#
+# setup.sh — install or update this repository's shell environment.
+#
+# Usage: git clone <repo> && cd bash_scripts && ./setup.sh
+#
+# Idempotent: safe to re-run after a 'git pull' to pick up updates.
+#
+# What it does:
+#   - Copies core files to ~/.bash_scripts/ (never deletes local extras)
+#   - Never overwrites *_local.sh machine-override files (stubs installed once)
+#   - Sets up autocomplete/available/ + enabled/ symlinks, migrating the old
+#     real-files-in-enabled/ layout when found
+#   - Adds a 'source ~/.bash_scripts/_init.sh' line to ~/.bash_profile (macOS)
+#     or ~/.bashrc (Linux) if not already present
+#   - Installs claude/ files to ~/.claude/ (settings.json only created if absent)
+#
+# Any file this script would change is first backed up under
+# ~/.bash_scripts_backups/<timestamp>/ (mirroring paths relative to $HOME).
+
+set -u
+
+REPO_DIR="$(cd "$(dirname "$0")" && pwd)"
+SRC="$REPO_DIR/bash_scripts"
+DEST="$HOME/.bash_scripts"
+CLAUDE_SRC="$REPO_DIR/claude"
+CLAUDE_DEST="$HOME/.claude"
+BACKUP_ROOT="$HOME/.bash_scripts_backups"
+BACKUP_DIR="$BACKUP_ROOT/$(date +%Y-%m-%d_%H%M%S)"
+
+updated=0
+installed=0
+warnings=0
+
+die() { echo "setup.sh: ERROR: $*" >&2; exit 1; }
+warn() { echo "  ! $*" >&2; warnings=$((warnings + 1)); }
+note() { echo "  $*"; }
+
+[ -d "$SRC" ] || die "expected $SRC to exist — run this script from a clone of the repository"
+[ -d "$SRC/autocomplete/available" ] || die "expected $SRC/autocomplete/available to exist — repository layout not recognized"
+
+# Back up a file (path given absolute, must live under $HOME) before changing it.
+backup() {
+    src_file="$1"
+    rel="${src_file#"$HOME"/}"
+    [ "$rel" = "$src_file" ] && die "backup: $src_file is not under \$HOME"
+    mkdir -p "$BACKUP_DIR/$(dirname "$rel")" || die "cannot create backup directory"
+    cp -p "$src_file" "$BACKUP_DIR/$rel" || die "backup of $src_file failed"
+}
+
+# Copy $1 (source file) to $2 (destination file) if missing or different,
+# backing up a differing destination first.
+install_file() {
+    from="$1"
+    to="$2"
+    if [ ! -e "$to" ]; then
+        cp -p "$from" "$to" || die "copy of $from to $to failed"
+        note "installed: $to"
+        installed=$((installed + 1))
+    elif ! cmp -s "$from" "$to"; then
+        backup "$to"
+        cp -p "$from" "$to" || die "copy of $from to $to failed"
+        note "updated:   $to  (previous version backed up)"
+        updated=$((updated + 1))
+    fi
+}
+
+echo "Installing shell environment from $REPO_DIR"
+
+# ---------------------------------------------------------------- core files
+mkdir -p "$DEST" || die "cannot create $DEST"
+
+for from in "$SRC"/*; do
+    name="$(basename "$from")"
+    [ "$name" = "autocomplete" ] && continue   # handled below
+    [ -f "$from" ] || die "unexpected non-file in bash_scripts/: $name"
+    case "$name" in
+        *_local.sh)
+            # Machine-local override: install the empty stub once, never touch after.
+            if [ ! -e "$DEST/$name" ]; then
+                cp -p "$from" "$DEST/$name" || die "copy of stub $name failed"
+                note "installed: $DEST/$name (machine-local stub — customize freely)"
+                installed=$((installed + 1))
+            fi
+            ;;
+        *)
+            install_file "$from" "$DEST/$name"
+            ;;
+    esac
+done
+
+# -------------------------------------------------------------- autocomplete
+mkdir -p "$DEST/autocomplete/available" || die "cannot create autocomplete/available"
+
+for from in "$SRC"/autocomplete/available/*; do
+    install_file "$from" "$DEST/autocomplete/available/$(basename "$from")"
+done
+
+if [ ! -d "$DEST/autocomplete/enabled" ]; then
+    # Fresh install: replicate the repository's default enabled set.
+    mkdir -p "$DEST/autocomplete/enabled" || die "cannot create autocomplete/enabled"
+    for link in "$SRC"/autocomplete/enabled/*; do
+        name="$(basename "$link")"
+        [ -L "$link" ] || die "repository file autocomplete/enabled/$name is not a symlink"
+        ln -s "$(readlink "$link")" "$DEST/autocomplete/enabled/$name" || die "symlink for $name failed"
+        note "enabled:   autocomplete/$name"
+        installed=$((installed + 1))
+    done
+else
+    # Existing install: the enabled/ set is machine-local state — leave the
+    # user's choices alone, but migrate old-layout real files to symlinks and
+    # flag anything that needs a human decision.
+    for f in "$DEST"/autocomplete/enabled/*; do
+        [ -e "$f" ] || [ -L "$f" ] || continue   # empty glob
+        name="$(basename "$f")"
+        if [ -L "$f" ]; then
+            # -e follows the link: false means the target is missing
+            [ -e "$f" ] || warn "enabled/$name is a broken symlink ($(readlink "$f")) — fix or remove it"
+        elif [ -f "$f" ]; then
+            avail="$DEST/autocomplete/available/$name"
+            if [ -e "$avail" ] && cmp -s "$f" "$avail"; then
+                backup "$f"
+                rm "$f" || die "removing old-layout file enabled/$name failed"
+                ln -s "../available/$name" "$DEST/autocomplete/enabled/$name" || die "symlink for $name failed"
+                note "migrated:  enabled/$name -> symlink into available/"
+                updated=$((updated + 1))
+            elif [ -e "$avail" ]; then
+                warn "enabled/$name differs from available/$name — local edits? Left in place; reconcile by hand."
+            else
+                warn "enabled/$name has no counterpart in available/ — machine-local script? Consider moving it to available/ and symlinking."
+            fi
+        fi
+    done
+fi
+
+# ----------------------------------------------------------------- shell hook
+case "$(uname -s)" in
+    Darwin) startup_file="$HOME/.bash_profile" ;;
+    Linux)  startup_file="$HOME/.bashrc" ;;
+    *)      die "unsupported OS: $(uname -s)" ;;
+esac
+
+hook='source $HOME/.bash_scripts/_init.sh'
+if [ -f "$startup_file" ] && grep -q '\.bash_scripts/_init\.sh' "$startup_file"; then
+    :   # already hooked in
+else
+    [ -e "$startup_file" ] && backup "$startup_file"
+    { echo ''; echo "$hook"; } >> "$startup_file" || die "cannot append to $startup_file"
+    note "hooked:    $hook  (in $startup_file)"
+    installed=$((installed + 1))
+fi
+
+# -------------------------------------------------------------------- claude/
+if [ -d "$CLAUDE_SRC" ]; then
+    mkdir -p "$CLAUDE_DEST" || die "cannot create $CLAUDE_DEST"
+
+    install_file "$CLAUDE_SRC/CLAUDE.md" "$CLAUDE_DEST/CLAUDE.md"
+    install_file "$CLAUDE_SRC/statusline-command.sh" "$CLAUDE_DEST/statusline-command.sh"
+
+    # settings.json accumulates machine-local state (permissions, etc.) once
+    # Claude Code is in use, so it is only ever created, never overwritten.
+    rendered="$(sed "s|__HOME__|$HOME|g" "$CLAUDE_SRC/settings.json.template")" || die "rendering settings.json.template failed"
+    if [ ! -e "$CLAUDE_DEST/settings.json" ]; then
+        printf '%s\n' "$rendered" > "$CLAUDE_DEST/settings.json" || die "writing settings.json failed"
+        note "installed: $CLAUDE_DEST/settings.json"
+        installed=$((installed + 1))
+    elif ! printf '%s\n' "$rendered" | cmp -s - "$CLAUDE_DEST/settings.json"; then
+        warn "settings.json differs from the template — not overwritten (it holds machine-local state). Diff by hand if the template gained something new."
+    fi
+else
+    die "expected $CLAUDE_SRC to exist — repository layout not recognized"
+fi
+
+# -------------------------------------------------------------------- summary
+echo ""
+if [ $((installed + updated)) -eq 0 ]; then
+    echo "Everything already up to date."
+else
+    echo "Done: $installed installed, $updated updated."
+    [ -d "$BACKUP_DIR" ] && echo "Previous versions of changed files: $BACKUP_DIR"
+    echo "Open a new shell (or 'source $startup_file') to pick up changes."
+fi
+if [ $warnings -gt 0 ]; then
+    echo "$warnings warning(s) above need attention."
+    exit 2
+fi

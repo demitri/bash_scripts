@@ -4,27 +4,29 @@ A repository for my personal BASH scripts and general Unix environment setup to 
 
 ### Installation
 
-* Copy the `bash_scripts` to your home directory, renaming it to `.bash_scripts.
-* Select your OS, then *append* the contents of each file in the folder to a file with the same name in your home directory, but with a `.` prepended to it.
-* Or just copy/paste the code below. But you should really look at the files first to see what they are doing.
+```
+git clone https://github.com/demitri/bash_scripts.git
+cd bash_scripts
+./setup.sh
+```
+
+`setup.sh` installs everything to `~/.bash_scripts/` and `~/.claude/`, and hooks `_init.sh` into `~/.bash_profile` (macOS) or `~/.bashrc` (Linux). It is idempotent — after a `git pull`, re-run it to pick up updates. It never deletes machine-local files, never overwrites `*_local.sh` overrides or an existing Claude `settings.json`, and backs up any file it changes to `~/.bash_scripts_backups/<timestamp>/` first. Files needing a human decision (e.g. locally edited scripts) are left alone and flagged.
+
+Some home-directory files are not yet handled by the script and are appended by hand:
 
 #### Mac
 
 ```
-cp -R bash_scripts $HOME/.bash_scripts
 cd home_directory_files_Mac
 cat pythonstartup >> $HOME/.pythonstartup
-cat bash_profile >> $HOME/.bash_profile
 cat inputrc >> $HOME/.inputrc
 ```
 
 #### Linux
 
 ```
-cp -R bash_scripts $HOME/.bash_scripts
 cd home_directory_files_Linux
 cat pythonstartup >> $HOME/.pythonstartup
-cat bashrc >> $HOME/.bashrc
 cat inputrc >> $HOME/.inputrc
 ```
 
