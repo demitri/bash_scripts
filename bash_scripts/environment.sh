@@ -48,13 +48,15 @@ _add_local_programs_to_pkgconfig()
 		# skip soft links
 		[ -L "$dirpath" ] && continue					
 	
-		if [ -d "$dirpath/lib/pkgconfig" ] ; then
-			if [ -z "$PKG_CONFIG_PATH" ] ; then
-				export PKG_CONFIG_PATH="$dirpath/lib/pkgconfig"
-			else
-				export PKG_CONFIG_PATH="$PKG_CONFIG_PATH:$dirpath/lib/pkgconfig"
+		for sub in lib/pkgconfig share/pkgconfig lib64/pkgconfig ; do
+			if [ -d "$dirpath/$sub" ] ; then
+				if [ -z "$PKG_CONFIG_PATH" ] ; then
+					export PKG_CONFIG_PATH="$dirpath/$sub"
+				else
+					export PKG_CONFIG_PATH="$PKG_CONFIG_PATH:$dirpath/$sub"
+				fi
 			fi
-		fi
+		done
 	done
 
 	# add any others by hand
