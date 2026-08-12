@@ -38,4 +38,6 @@ PMPT_NORM=$'\[\033[0m\]'
 
 # actual command that sets prompt
 
-PS1="${PMPT_BOLD}${COL_CYAN}\h${COL_NORM} [\w] %${PMPT_NORM} "
+PS1="${PMPT_BOLD}${COL_CYAN}\h${COL_NORM} [${COL_YELLOW_ORANGE}\w${COL_NORM}] %${PMPT_NORM} "
+
+# default bold: hue 59%, saturation+brightness 100%
