@@ -82,6 +82,9 @@ mkdir -p "$DEST" || die "cannot create $DEST"
 for from in "$SRC"/*; do
     name="$(basename "$from")"
     [ "$name" = "autocomplete" ] && continue   # handled below
+    # python bytecode cache — appears whenever tooling compiles the .py
+    # helper; deliberately never installed
+    [ "$name" = "__pycache__" ] && continue
     [ -f "$from" ] || die "unexpected non-file in bash_scripts/: $name"
     case "$name" in
         *_local.sh)
