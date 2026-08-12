@@ -58,7 +58,7 @@ Each core file has an optional `_local` counterpart for anything that shouldn't 
 - `path_local.sh`
 - `prompt_local.sh`
 
-`_init.sh` sources each one immediately after its core counterpart, if it exists. Empty stubs are committed to document the pattern, but the files are gitignored — edit them freely on each machine.
+`_init.sh` sources each one immediately after its core counterpart, if it exists. The files are never tracked by git — `setup.sh` creates empty stubs on first install; edit them freely on each machine.
 
 ### Autocomplete
 

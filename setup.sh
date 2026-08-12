@@ -76,17 +76,25 @@ for from in "$SRC"/*; do
     [ -f "$from" ] || die "unexpected non-file in bash_scripts/: $name"
     case "$name" in
         *_local.sh)
-            # Machine-local override: install the empty stub once, never touch after.
-            if [ ! -e "$DEST/$name" ]; then
-                cp -p "$from" "$DEST/$name" || die "copy of stub $name failed"
-                note "installed: $DEST/$name (machine-local stub — customize freely)"
-                installed=$((installed + 1))
-            fi
+            # Machine-local overrides are generated below, never copied: the
+            # repo intentionally does not track them (a tracked file is not
+            # protected by .gitignore, so local edits — API keys, paths —
+            # could be committed by 'git commit -a').
             ;;
         *)
             install_file "$from" "$DEST/$name"
             ;;
     esac
+done
+
+# Generate machine-local override stubs (once — never touched after).
+for base in aliases environment functions path prompt; do
+    stub="$DEST/${base}_local.sh"
+    if [ ! -e "$stub" ]; then
+        printf '# %s_local.sh — machine-local overrides, sourced after %s.sh.\n# Not tracked by git: safe for API keys, machine paths, host-only settings.\n' "$base" "$base" > "$stub" || die "creating $stub failed"
+        note "installed: $stub (machine-local stub — customize freely)"
+        installed=$((installed + 1))
+    fi
 done
 
 # -------------------------------------------------------------- autocomplete
@@ -160,16 +168,26 @@ if [ -d "$CLAUDE_SRC" ]; then
     install_file "$CLAUDE_SRC/CLAUDE.md" "$CLAUDE_DEST/CLAUDE.md"
     install_file "$CLAUDE_SRC/statusline-command.sh" "$CLAUDE_DEST/statusline-command.sh"
 
+    # The statusline script requires jq to render.
+    command -v jq >/dev/null 2>&1 || warn "jq is not installed — the Claude statusline needs it to render"
+
     # settings.json accumulates machine-local state (permissions, etc.) once
     # Claude Code is in use, so it is only ever created, never overwritten.
+    # A copy of the last-installed template lets us warn only when the
+    # *template* changed since the previous run — an already-acknowledged
+    # local divergence stays silent.
+    template_last="$CLAUDE_DEST/.settings.json.template.last"
     rendered="$(sed "s|__HOME__|$HOME|g" "$CLAUDE_SRC/settings.json.template")" || die "rendering settings.json.template failed"
     if [ ! -e "$CLAUDE_DEST/settings.json" ]; then
         printf '%s\n' "$rendered" > "$CLAUDE_DEST/settings.json" || die "writing settings.json failed"
         note "installed: $CLAUDE_DEST/settings.json"
         installed=$((installed + 1))
-    elif ! printf '%s\n' "$rendered" | cmp -s - "$CLAUDE_DEST/settings.json"; then
-        warn "settings.json differs from the template — not overwritten (it holds machine-local state). Diff by hand if the template gained something new."
+    elif [ ! -e "$template_last" ] || ! printf '%s\n' "$rendered" | cmp -s - "$template_last"; then
+        if ! printf '%s\n' "$rendered" | cmp -s - "$CLAUDE_DEST/settings.json"; then
+            warn "settings.json template changed but settings.json holds machine-local state — not overwritten; merge by hand (this warning will not repeat)"
+        fi
     fi
+    printf '%s\n' "$rendered" > "$template_last" || die "writing $template_last failed"
 else
     die "expected $CLAUDE_SRC to exist — repository layout not recognized"
 fi

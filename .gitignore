@@ -1,5 +1,5 @@
-# Machine-local override files — customize these on each machine, never commit them
-# (Empty stubs are committed to document the pattern; force-add if you need to update a stub)
+# Machine-local override files — created by setup.sh, customized per machine,
+# never tracked (a tracked file would not be protected by this ignore rule)
 bash_scripts/*_local.sh
 
 .DS_Store
