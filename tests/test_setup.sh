@@ -89,22 +89,31 @@ run_setup >/dev/null 2>&1
 check "hook re-added when commented out" grep -q '^source \$HOME/.bash_scripts/_init.sh' "$FAKEHOME/.bash_profile"
 
 # --------------------------------- settings.json divergence warns only on change
-python3 - "$FAKEHOME/.claude/settings.json" <<'EOF' 2>/dev/null || sed -i.bak 's/{/{ "_localized": true,/' "$FAKEHOME/.claude/settings.json"
-import json, sys
-p = sys.argv[1]
-d = json.load(open(p)); d["_localized"] = True
-json.dump(d, open(p, "w"), indent=2)
-EOF
+check "fresh settings.json is one valid JSON object" sh -c "jq -e -s 'length == 1 and (.[0] | type) == \"object\"' < \"$FAKEHOME/.claude/settings.json\""
+jq '. + {_localized: true}' "$FAKEHOME/.claude/settings.json" > "$FAKEHOME/.claude/settings.json.tmp" || { echo "jq mutation failed" >&2; exit 1; }
+mv "$FAKEHOME/.claude/settings.json.tmp" "$FAKEHOME/.claude/settings.json"
 out="$(run_setup 2>&1)"; rc=$?
 [ $rc -eq 0 ] && ok || bad "diverged settings with unchanged template should be silent, got exit $rc: $out"
-# now change the template: the next run should warn exactly once
-# (must be a substantive change: trailing newlines are normalized away by the render)
-printf '{"_template_test": 1}\n' >> "$REPO/claude/settings.json.template"
+# now change the template — validly, since setup.sh rejects a template that
+# does not render to a single JSON object — and restore it afterwards
+cp "$REPO/claude/settings.json.template" "$TESTROOT/template.orig"
+jq '. + {_template_test: 1}' "$REPO/claude/settings.json.template" > "$REPO/claude/settings.json.template.tmp" || { echo "jq template mutation failed" >&2; exit 1; }
+mv "$REPO/claude/settings.json.template.tmp" "$REPO/claude/settings.json.template"
 out="$(run_setup 2>&1)"; rc=$?
 [ $rc -eq 2 ] && ok || bad "changed template should warn (exit 2), got $rc: $out"
 case "$out" in *"template changed"*) ok ;; *) bad "no template-change warning: $out" ;; esac
 out="$(run_setup 2>&1)"; rc=$?
 [ $rc -eq 0 ] && ok || bad "template-change warning repeated on next run: $out"
+cp "$TESTROOT/template.orig" "$REPO/claude/settings.json.template"
+run_setup >/dev/null 2>&1   # re-sync template_last to the restored template
+
+# a template that renders to invalid JSON must be rejected loudly
+printf 'not json' > "$REPO/claude/settings.json.template"
+out="$(run_setup 2>&1)"; rc=$?
+[ $rc -ne 0 ] && ok || bad "invalid template should make setup.sh die, got exit 0"
+case "$out" in *"not a single valid JSON object"*) ok ;; *) bad "no invalid-template error: $out" ;; esac
+cp "$TESTROOT/template.orig" "$REPO/claude/settings.json.template"
+run_setup >/dev/null 2>&1
 
 # ------------------------------------------ _init.sh: empty enabled/, broken link
 # Completions load only in interactive shells (completions.sh guard), so the
