@@ -17,6 +17,12 @@ FAKEHOME="$TESTROOT/home"
 mkdir -p "$REPO" "$FAKEHOME"
 cp -R "$REAL_REPO/bash_scripts" "$REAL_REPO/claude" "$REAL_REPO/setup.sh" "$REPO/" || { echo "repo copy failed" >&2; exit 1; }
 
+# A python bytecode cache appears whenever tooling compiles the .py helper;
+# plant one so the fresh install below proves setup.sh tolerates it (skips it,
+# installs nothing from it) rather than dying on unexpected content.
+mkdir -p "$REPO/bash_scripts/__pycache__"
+: > "$REPO/bash_scripts/__pycache__/pypi_autocomplete.cpython-313.pyc"
+
 pass=0
 fail=0
 
@@ -39,6 +45,8 @@ check "hook added"              grep -q '^source \$HOME/.bash_scripts/_init.sh' 
 check "settings.json created"   test -f "$FAKEHOME/.claude/settings.json"
 check "template copy recorded"  test -f "$FAKEHOME/.claude/.settings.json.template.last"
 if grep -q "__HOME__" "$FAKEHOME/.claude/settings.json"; then bad "settings.json still contains __HOME__"; else ok; fi
+check "build artifact not installed" test ! -e "$FAKEHOME/.bash_scripts/__pycache__"
+check "python helper still installed alongside its cache" test -f "$FAKEHOME/.bash_scripts/pypi_autocomplete.py"
 
 # ------------------------------------------------------------- idempotent rerun
 out="$(run_setup 2>&1)"; rc=$?
