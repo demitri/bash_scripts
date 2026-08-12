@@ -21,26 +21,32 @@ if [[ -n "$BASH_VERSION" && $- == *i* ]]; then
         source /etc/bash_completion
     fi
 
-    # 2. Custom / drop-in completions (must run after the framework above so
-    #    helpers like _comp_load are available to the drop-ins).
+    # 2. fzf key bindings (CTRL-T, CTRL-R, ALT-C) + ** completion trigger.
+    #    Regenerate with: fzf --bash > "$_BASH_SCRIPTS_DIR"/fzf-bindings.bash
+    #    (if-form so a missing file doesn't trip a set -e caller)
+    #    Loaded BEFORE the drop-ins: fzf re-registers completions for several
+    #    commands (ssh, scp, tar, ...), so loading it last would silently
+    #    override the drop-ins below. This order lets fzf wrap the framework's
+    #    completions while the drop-ins keep the last word for their commands.
+    if [[ -r "$_BASH_SCRIPTS_DIR"/fzf-bindings.bash ]]; then
+        source "$_BASH_SCRIPTS_DIR"/fzf-bindings.bash
+    fi
+
+    # 3. Custom / drop-in completions, layered on top of everything above
+    #    (must run after the framework so helpers like _comp_load and
+    #    _get_comp_words_by_ref are available to the drop-ins).
     if shopt -q progcomp; then
         # preserve the caller's nullglob setting rather than force-disabling it
         # (shopt -p exits 1 when the option is off — don't trip a set -e caller)
         _ng_state="$(shopt -p nullglob)" || :
         shopt -s nullglob
         # *sh, not autocomplete*sh: everything enabled/ holds must load
-        # (e.g. git-completion.bash.sh) — setup.sh installs by the same contract
+        # (e.g. git-completion.bash.sh) — setup.sh installs and warns by the
+        # same contract
         for f in "$_BASH_SCRIPTS_DIR"/autocomplete/enabled/*sh; do
             source "$f"
         done
         eval "$_ng_state"
         unset _ng_state
-    fi
-
-    # 3. fzf key bindings (CTRL-T, CTRL-R, ALT-C) + ** completion trigger.
-    #    Regenerate with: fzf --bash > "$_BASH_SCRIPTS_DIR"/fzf-bindings.bash
-    #    (if-form so a missing file doesn't trip a set -e caller)
-    if [[ -r "$_BASH_SCRIPTS_DIR"/fzf-bindings.bash ]]; then
-        source "$_BASH_SCRIPTS_DIR"/fzf-bindings.bash
     fi
 fi
