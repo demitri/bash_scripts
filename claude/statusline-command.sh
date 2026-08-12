@@ -17,13 +17,15 @@ input=$(cat)
 _cache="$HOME/.claude/statusline-last.json"
 _cache_tmp="$_cache.tmp.$$"
 if command -v jq >/dev/null 2>&1; then
-    # Validate + enrich in one pass. jq -e fails on empty output and the
-    # object check rejects scalars/arrays, so [ -s ] + exit status together
-    # guarantee only a nonempty enriched object is ever published; any other
-    # payload (malformed, empty, non-object) keeps the previous good cache.
-    if printf '%s' "$input" | jq -e --argjson now "$(date +%s)" '
-          if type == "object" then
-            ._cached_at = $now
+    # Validate + enrich in one pass. Slurping (-s) folds the input stream into
+    # an array, so requiring exactly one object rejects multi-document streams
+    # as well as scalars/arrays; jq -e fails on empty output. Together with
+    # [ -s ], only a single nonempty enriched object is ever published; any
+    # other payload (malformed, empty, non-object) keeps the previous cache.
+    if printf '%s' "$input" | jq -e -s --argjson now "$(date +%s)" '
+          if length == 1 and (.[0] | type) == "object" then
+            .[0]
+            | ._cached_at = $now
             | (if .rate_limits.five_hour.used_percentage != null then .rate_limits.five_hour.remaining_percentage = (100 - .rate_limits.five_hour.used_percentage) else . end)
             | (if .rate_limits.seven_day.used_percentage != null then .rate_limits.seven_day.remaining_percentage = (100 - .rate_limits.seven_day.used_percentage) else . end)
             | (if .rate_limits.five_hour.resets_at != null then .rate_limits.five_hour.seconds_to_reset = (.rate_limits.five_hour.resets_at - $now) else . end)

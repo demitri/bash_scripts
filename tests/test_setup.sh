@@ -125,7 +125,7 @@ json='{"session_id":"abcd1234","cwd":"'"$FAKEHOME"'/somewhere","model":{"display
 out="$(printf '%s' "$json" | HOME="$FAKEHOME" bash "$SL" 2>&1)"
 case "$out" in *TestModel*) ok ;; *) bad "statusline missing model: $out" ;; esac
 case "$out" in *"42%"*) ok ;; *) bad "statusline missing context pct: $out" ;; esac
-check "statusline cache is valid JSON" sh -c "jq empty < \"$FAKEHOME/.claude/statusline-last.json\""
+check "statusline cache is a single JSON object" sh -c "jq -e -s 'length == 1 and (.[0] | type) == \"object\"' < \"$FAKEHOME/.claude/statusline-last.json\""
 
 # jq-less rendering: build a PATH with everything except jq so the test runs
 # regardless of where jq is installed
@@ -149,6 +149,8 @@ printf '' | HOME="$FAKEHOME" bash "$SL" >/dev/null 2>&1
 check "empty input keeps previous cache" cmp -s "$TESTROOT/cache_before.json" "$FAKEHOME/.claude/statusline-last.json"
 printf '"just a string"' | HOME="$FAKEHOME" bash "$SL" >/dev/null 2>&1
 check "scalar input keeps previous cache" cmp -s "$TESTROOT/cache_before.json" "$FAKEHOME/.claude/statusline-last.json"
+printf '{"a":1} {"b":2}' | HOME="$FAKEHOME" bash "$SL" >/dev/null 2>&1
+check "multi-document input keeps previous cache" cmp -s "$TESTROOT/cache_before.json" "$FAKEHOME/.claude/statusline-last.json"
 
 # sourcing the whole init chain must survive a set -e caller
 out="$(HOME="$FAKEHOME" bash -ic 'set -e; source "$HOME/.bash_scripts/_init.sh"; echo AFTER_SOURCE' 2>/dev/null)"
