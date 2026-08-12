@@ -6,7 +6,14 @@ source $DIR/aliases.sh
 
 # Autocomplete — enabled/ contains only symlinks into available/
 # Note: 'source' only takes one argument, '*' doesn't expand as you would think here.
-for f in $DIR/autocomplete/enabled/autocomplete*sh; do source $f; done
+# An unmatched glob leaves the literal pattern (neither file nor symlink): skip it.
+for f in "$DIR"/autocomplete/enabled/autocomplete*sh; do
+    if [ -e "$f" ]; then
+        source "$f"
+    elif [ -L "$f" ]; then
+        echo "warning: broken autocomplete symlink: $f" >&2
+    fi
+done
 
 # Environment variables
 source $DIR/environment.sh
