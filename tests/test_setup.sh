@@ -48,6 +48,15 @@ if grep -q "__HOME__" "$FAKEHOME/.claude/settings.json"; then bad "settings.json
 check "build artifact not installed" test ! -e "$FAKEHOME/.bash_scripts/__pycache__"
 check "python helper still installed alongside its cache" test -f "$FAKEHOME/.bash_scripts/pypi_autocomplete.py"
 
+# the complementary invariant: UNKNOWN content must still abort loudly —
+# this refusal to guess is what forces every future artifact to be an
+# audited skip rather than a silent one
+mkdir -p "$REPO/bash_scripts/surprise_dir"
+out="$(run_setup 2>&1)"; rc=$?
+[ $rc -ne 0 ] && ok || bad "unknown content in bash_scripts/ should abort, got exit 0"
+case "$out" in *"unexpected non-file"*) ok ;; *) bad "no loud error for unknown content: $out" ;; esac
+rmdir "$REPO/bash_scripts/surprise_dir"
+
 # ------------------------------------------------------------- idempotent rerun
 out="$(run_setup 2>&1)"; rc=$?
 [ $rc -eq 0 ] && ok || bad "rerun: exit $rc; output: $out"
