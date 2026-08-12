@@ -100,6 +100,7 @@ if [ -f '/usr/local/src/google-cloud-sdk/completion.bash.inc' ]; then . '/usr/lo
 # ----------------
 _add_local_programs_to_pkgconfig()
 {
+	local DIRNAME dirpath sub
 	# build dynamically from directories in /usr/local/
 	#
 	for dirpath in /usr/local/*
@@ -107,10 +108,10 @@ _add_local_programs_to_pkgconfig()
 		DIRNAME=${dirpath##*/}
 
 		# skip directories named below
-		[ $DIRNAME = "anaconda" ]  && continue
-		[ $DIRNAME = "anaconda2" ] && continue
-		[ $DIRNAME = "share" ]     && continue
-		[ $DIRNAME = "src" ]       && continue
+		[ "$DIRNAME" = "anaconda" ]  && continue
+		[ "$DIRNAME" = "anaconda2" ] && continue
+		[ "$DIRNAME" = "share" ]     && continue
+		[ "$DIRNAME" = "src" ]       && continue
 
 		# skip soft links
 		[ -L "$dirpath" ] && continue

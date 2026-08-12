@@ -2,16 +2,16 @@
 # Append/prepend only when absent, so re-sourcing _init.sh (e.g.
 # 'source ~/.bash_profile' after an edit) never grows PATH. Also available
 # to path_local.sh.
-_path_append()  { case ":$PATH:" in *":$1:"*) ;; *) export PATH="$PATH:$1" ;; esac; }
-_path_prepend() { case ":$PATH:" in *":$1:"*) ;; *) export PATH="$1:$PATH" ;; esac; }
+_bs_path_append()  { case ":$PATH:" in *":$1:"*) ;; *) export PATH="$PATH:$1" ;; esac; }
+_bs_path_prepend() { case ":$PATH:" in *":$1:"*) ;; *) export PATH="$1:$PATH" ;; esac; }
 
-_path_append "$HOME/bin"
-_path_append "$HOME/.bash_scripts/bin"
-_path_append "$HOME/.npm-global/bin"
-_path_append "$HOME/.local/bin"
+_bs_path_append "$HOME/bin"
+_bs_path_append "$HOME/.bash_scripts/bin"
+_bs_path_append "$HOME/.npm-global/bin"
+_bs_path_append "$HOME/.local/bin"
 
 # rust language
-_path_append "$HOME/.cargo/bin"
+_bs_path_append "$HOME/.cargo/bin"
 
 case ":${ACLOCAL_PATH:-}:" in
 	*":/usr/local/pkg-config/share/aclocal:"*) ;;
@@ -46,7 +46,7 @@ _add_local_programs_to_path()
 		[ "$dirname" = "gfortran" ] && continue
 
 		if [ -d "$dirpath/bin" ] ; then
-			_path_prepend "$dirpath/bin"
+			_bs_path_prepend "$dirpath/bin"
 		fi
 	done
 }
@@ -57,7 +57,7 @@ _add_local_programs_to_path
 # exist only in anaconda (conda, meson, ...) still resolve; python3/pip3 are
 # symlinked into ~/.local/bin, which precedes anaconda on PATH (though not the
 # /usr/local/*/bin entries prepended above).
-if [ -d /usr/local/anaconda/bin ]; then _path_append /usr/local/anaconda/bin; fi
+if [ -d /usr/local/anaconda/bin ]; then _bs_path_append /usr/local/anaconda/bin; fi
 
 # TODO: http://www.cyberciti.biz/faq/bash-for-loop/
 
