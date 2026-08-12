@@ -193,7 +193,11 @@ if [ -d "$CLAUDE_SRC" ]; then
     # new repo version — the acknowledgment is recorded so the warning does
     # not repeat and the exit code stays meaningful for automation.
     claude_md_last="$CLAUDE_DEST/.CLAUDE.md.last"
-    if [ ! -e "$CLAUDE_DEST/CLAUDE.md" ] \
+    if [ -L "$CLAUDE_DEST/CLAUDE.md" ]; then
+        # accurate diagnostic: this is the user's own management scheme,
+        # not local edits — and no acknowledgment is recorded for it
+        warn "$CLAUDE_DEST/CLAUDE.md is a symlink — not touched; manage it manually"
+    elif [ ! -e "$CLAUDE_DEST/CLAUDE.md" ] \
         || cmp -s "$CLAUDE_DEST/CLAUDE.md" "$CLAUDE_SRC/CLAUDE.md" \
         || { [ -e "$claude_md_last" ] && cmp -s "$CLAUDE_DEST/CLAUDE.md" "$claude_md_last"; }; then
         if install_file "$CLAUDE_SRC/CLAUDE.md" "$CLAUDE_DEST/CLAUDE.md"; then

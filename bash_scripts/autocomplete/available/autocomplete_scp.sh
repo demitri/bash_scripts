@@ -14,7 +14,7 @@ _scp_host_completion() {
 }
 
 _scp_remote_path_completion() {
-    local cur prev raw server path prefix remote_output raw_prefix
+    local cur prev raw server path prefix remote_output i
     COMPREPLY=()
 
     raw="${COMP_WORDS[COMP_CWORD]}"
@@ -46,22 +46,30 @@ _scp_remote_path_completion() {
         COMPREPLY=($(compgen -W "$remote_output" -- "$path"))
 
         # readline replaces only its own (colon-split) current word, so each
-        # entry needs whatever prefix of the reassembled word readline is NOT
-        # replacing: raw minus the path suffix. E.g. raw=":" path="" -> ":",
-        # raw="Downl" path="Downl" -> "", raw="host:Downl" -> "host:".
-        raw_prefix="${raw%"$path"}"
-        if [[ -n "$raw_prefix" ]]; then
-            COMPREPLY=("${COMPREPLY[@]/#/$raw_prefix}")
-        fi
+        # entry must EXTEND that word: raw plus the part of the match beyond
+        # what was already typed. Correct for any number of colons in the
+        # path (raw="Downl" path="Downl" match="Downloads" -> "Downloads";
+        # raw=":" path="" -> ":Downloads"; raw="b" path="a:b" match="a:bc"
+        # -> "bc").
+        for i in "${!COMPREPLY[@]}"; do
+            COMPREPLY[i]="$raw${COMPREPLY[i]#"$path"}"
+        done
+        # keep the cursor flush so path completion can continue (bash >= 4;
+        # on 3.2 the only cost is a trailing space)
+        type compopt >/dev/null 2>&1 && compopt -o nospace
         return 0
     fi
 
     # Not a host:path word — offer hostnames (with -o default below, anything
     # that matches no host falls back to regular filename completion).
     COMPREPLY=($(compgen -W "$(_scp_host_completion)" -- "$cur"))
+    # a completed hostname is continued with ':', so no trailing space either
+    if [ ${#COMPREPLY[@]} -gt 0 ]; then
+        type compopt >/dev/null 2>&1 && compopt -o nospace
+    fi
 }
 
 # -o default: fall back to filename completion when nothing matches (local
-# paths). -o nospace: don't append a space after a completed directory, so
-# path completion can continue.
-complete -o default -o nospace -F _scp_remote_path_completion scp rsync
+# paths keep their normal trailing space; the function turns nospace on only
+# for hostname and remote-path completions via compopt).
+complete -o default -F _scp_remote_path_completion scp rsync

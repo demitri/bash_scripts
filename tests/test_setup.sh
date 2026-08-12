@@ -175,6 +175,14 @@ out="$(HOME="$FAKEHOME" bash -lic 'complete -p scp' 2>/dev/null)"
 case "$out" in *_scp_remote_path_completion*) ok ;; *) bad "scp completion not registered in login shell: $out" ;; esac
 case "$out" in *"-o default"*) ok ;; *) bad "scp completion lacks -o default fallback: $out" ;; esac
 
+# the load-order invariant needs a discriminating gate: plant a machine-local
+# fzf-bindings.bash that re-registers scp — the drop-ins must still win
+# (loading fzf last would leave the stub registered and this assertion fails)
+printf '_stub_fzf() { COMPREPLY=(stub); }\ncomplete -F _stub_fzf scp ssh rsync tar\n' > "$FAKEHOME/.bash_scripts/fzf-bindings.bash"
+out="$(HOME="$FAKEHOME" bash -lic 'complete -p scp' 2>/dev/null)"
+case "$out" in *_scp_remote_path_completion*) ok ;; *) bad "drop-ins do not override fzf-bindings registrations: $out" ;; esac
+rm "$FAKEHOME/.bash_scripts/fzf-bindings.bash"
+
 # ------------------------------------------- enabled/ loader-contract warning
 touch "$E/notes.txt"
 out="$(run_setup 2>&1)"
