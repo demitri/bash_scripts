@@ -6,14 +6,14 @@ source "$DIR"/completions.sh
 
 # Environment variables
 source "$DIR"/environment.sh
-[ -f "$DIR"/environment_local.sh ] && source "$DIR"/environment_local.sh
+if [ -f "$DIR"/environment_local.sh ]; then source "$DIR"/environment_local.sh; fi
 
 source "$DIR"/functions.sh
-[ -f "$DIR"/functions_local.sh ] && source "$DIR"/functions_local.sh
+if [ -f "$DIR"/functions_local.sh ]; then source "$DIR"/functions_local.sh; fi
 
 # Paths
 source "$DIR"/path.sh
-[ -f "$DIR"/path_local.sh ] && source "$DIR"/path_local.sh
+if [ -f "$DIR"/path_local.sh ]; then source "$DIR"/path_local.sh; fi
 
 # Aliases (sourced LAST on purpose): aliases are only needed for commands typed
 # interactively, and sourcing them before the config scripts above means those
@@ -21,12 +21,12 @@ source "$DIR"/path.sh
 # corrupted nvm version parsing in environment.sh. Loading aliases here keeps all
 # config scripts running real, unaliased commands.
 source "$DIR"/aliases.sh
-[ -f "$DIR"/aliases_local.sh ] && source "$DIR"/aliases_local.sh
+if [ -f "$DIR"/aliases_local.sh ]; then source "$DIR"/aliases_local.sh; fi
 
 # Prompt
 # (see for reference: http://bash-hackers.org/wiki/doku.php/scripting/terminalcodes )
 source "$DIR"/prompt.sh
-[ -f "$DIR"/prompt_local.sh ] && source "$DIR"/prompt_local.sh
+if [ -f "$DIR"/prompt_local.sh ]; then source "$DIR"/prompt_local.sh; fi
 
 # Other Shell Stuff
 #

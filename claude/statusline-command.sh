@@ -17,17 +17,23 @@ input=$(cat)
 _cache="$HOME/.claude/statusline-last.json"
 _cache_tmp="$_cache.tmp.$$"
 if command -v jq >/dev/null 2>&1; then
-    if printf '%s' "$input" | jq empty >/dev/null 2>&1; then
-        printf '%s' "$input" | jq --argjson now "$(date +%s)" '
-          ._cached_at = $now
-          | (if .rate_limits.five_hour.used_percentage != null then .rate_limits.five_hour.remaining_percentage = (100 - .rate_limits.five_hour.used_percentage) else . end)
-          | (if .rate_limits.seven_day.used_percentage != null then .rate_limits.seven_day.remaining_percentage = (100 - .rate_limits.seven_day.used_percentage) else . end)
-          | (if .rate_limits.five_hour.resets_at != null then .rate_limits.five_hour.seconds_to_reset = (.rate_limits.five_hour.resets_at - $now) else . end)
-          | (if .rate_limits.seven_day.resets_at != null then .rate_limits.seven_day.seconds_to_reset = (.rate_limits.seven_day.resets_at - $now) else . end)
-        ' > "$_cache_tmp" 2>/dev/null || printf '%s' "$input" > "$_cache_tmp"
+    # Validate + enrich in one pass. jq -e fails on empty output and the
+    # object check rejects scalars/arrays, so [ -s ] + exit status together
+    # guarantee only a nonempty enriched object is ever published; any other
+    # payload (malformed, empty, non-object) keeps the previous good cache.
+    if printf '%s' "$input" | jq -e --argjson now "$(date +%s)" '
+          if type == "object" then
+            ._cached_at = $now
+            | (if .rate_limits.five_hour.used_percentage != null then .rate_limits.five_hour.remaining_percentage = (100 - .rate_limits.five_hour.used_percentage) else . end)
+            | (if .rate_limits.seven_day.used_percentage != null then .rate_limits.seven_day.remaining_percentage = (100 - .rate_limits.seven_day.used_percentage) else . end)
+            | (if .rate_limits.five_hour.resets_at != null then .rate_limits.five_hour.seconds_to_reset = (.rate_limits.five_hour.resets_at - $now) else . end)
+            | (if .rate_limits.seven_day.resets_at != null then .rate_limits.seven_day.seconds_to_reset = (.rate_limits.seven_day.resets_at - $now) else . end)
+          else empty end
+        ' > "$_cache_tmp" 2>/dev/null && [ -s "$_cache_tmp" ]; then
         mv "$_cache_tmp" "$_cache" 2>/dev/null || rm -f "$_cache_tmp"
+    else
+        rm -f "$_cache_tmp"
     fi
-    # else: malformed payload — the previous good cache stays in place
 else
     printf '%s' "$input" > "$_cache_tmp"
     mv "$_cache_tmp" "$_cache" 2>/dev/null || rm -f "$_cache_tmp"

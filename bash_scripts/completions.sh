@@ -25,7 +25,8 @@ if [[ -n "$BASH_VERSION" && $- == *i* ]]; then
     #    helpers like _comp_load are available to the drop-ins).
     if shopt -q progcomp; then
         # preserve the caller's nullglob setting rather than force-disabling it
-        _ng_state="$(shopt -p nullglob)"
+        # (shopt -p exits 1 when the option is off — don't trip a set -e caller)
+        _ng_state="$(shopt -p nullglob)" || :
         shopt -s nullglob
         for f in "$DIR"/autocomplete/enabled/autocomplete*sh; do
             source "$f"
@@ -36,5 +37,8 @@ if [[ -n "$BASH_VERSION" && $- == *i* ]]; then
 
     # 3. fzf key bindings (CTRL-T, CTRL-R, ALT-C) + ** completion trigger.
     #    Regenerate with: fzf --bash > "$DIR"/fzf-bindings.bash
-    [[ -r "$DIR"/fzf-bindings.bash ]] && source "$DIR"/fzf-bindings.bash
+    #    (if-form so a missing file doesn't trip a set -e caller)
+    if [[ -r "$DIR"/fzf-bindings.bash ]]; then
+        source "$DIR"/fzf-bindings.bash
+    fi
 fi

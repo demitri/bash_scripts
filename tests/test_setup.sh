@@ -141,10 +141,18 @@ done
 out="$(printf '%s' "$json" | HOME="$FAKEHOME" PATH="$NOJQ" bash "$SL" 2>&1)"
 case "$out" in *"jq not installed"*) ok ;; *) bad "statusline jq-less fallback missing: $out" ;; esac
 
-# malformed payload must not clobber the last good cache
+# degenerate payloads must not clobber the last good cache
 cp "$FAKEHOME/.claude/statusline-last.json" "$TESTROOT/cache_before.json"
 printf 'this is not json' | HOME="$FAKEHOME" bash "$SL" >/dev/null 2>&1
 check "malformed input keeps previous cache" cmp -s "$TESTROOT/cache_before.json" "$FAKEHOME/.claude/statusline-last.json"
+printf '' | HOME="$FAKEHOME" bash "$SL" >/dev/null 2>&1
+check "empty input keeps previous cache" cmp -s "$TESTROOT/cache_before.json" "$FAKEHOME/.claude/statusline-last.json"
+printf '"just a string"' | HOME="$FAKEHOME" bash "$SL" >/dev/null 2>&1
+check "scalar input keeps previous cache" cmp -s "$TESTROOT/cache_before.json" "$FAKEHOME/.claude/statusline-last.json"
+
+# sourcing the whole init chain must survive a set -e caller
+out="$(HOME="$FAKEHOME" bash -ic 'set -e; source "$HOME/.bash_scripts/_init.sh"; echo AFTER_SOURCE' 2>/dev/null)"
+case "$out" in *AFTER_SOURCE*) ok ;; *) bad "set -e caller aborted while sourcing _init.sh" ;; esac
 
 # ---------------------------------------------------------------------- summary
 echo ""
