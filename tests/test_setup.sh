@@ -157,13 +157,19 @@ out="$(HOME="$FAKEHOME" bash -ic 'set -e; source "$HOME/.bash_scripts/_init.sh";
 case "$out" in *AFTER_SOURCE*) ok ;; *) bad "set -e caller aborted while sourcing _init.sh" ;; esac
 
 # ---------------------------- template rendering with metacharacters in $HOME
-# & is a backreference in sed and in bash >= 5.2 patsub_replacement; on this
-# platform's bash 3.2 the bug cannot reproduce, but the test guards Linux runs.
+# & is a backreference in sed and in bash >= 5.2 patsub_replacement. The
+# shebang bash may be too old to exhibit the bug (macOS /bin/bash is 3.2), so
+# run the scenario under the PATH bash too — on machines whose login bash is
+# modern (>= 5.2), that invocation actually discriminates.
 AMPHOME="$TESTROOT/amp & home"
 mkdir -p "$AMPHOME"
 HOME="$AMPHOME" "$REPO/setup.sh" >/dev/null 2>&1
 if grep -q "__HOME__" "$AMPHOME/.claude/settings.json"; then bad "\$HOME with & left __HOME__ in settings.json"; else ok; fi
 check "\$HOME with & rendered into settings.json" grep -qF "$AMPHOME" "$AMPHOME/.claude/settings.json"
+AMPHOME2="$TESTROOT/amp2 & home"
+mkdir -p "$AMPHOME2"
+HOME="$AMPHOME2" "$(command -v bash)" "$REPO/setup.sh" >/dev/null 2>&1
+if grep -q "__HOME__" "$AMPHOME2/.claude/settings.json"; then bad "\$HOME with & corrupted under $(command -v bash) ($(bash -c 'echo $BASH_VERSION'))"; else ok; fi
 
 # ---------------------------------------------------------------------- summary
 echo ""
