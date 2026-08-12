@@ -11,8 +11,10 @@ input=$(cat)
 # seconds_to_reset, and _cached_at (write epoch, for staleness checks). The status
 # line rendered below still reads the raw $input, so the display is unchanged.
 # Fall back to raw caching if jq is missing or the payload isn't valid JSON, so
-# the cache is never lost or corrupted.
+# the cache is never lost or corrupted. The cache is published atomically
+# (write temp file, then mv) so concurrent readers never see partial JSON.
 _cache="$HOME/.claude/statusline-last.json"
+_cache_tmp="$_cache.tmp.$$"
 if command -v jq >/dev/null 2>&1 && printf '%s' "$input" | jq empty >/dev/null 2>&1; then
     printf '%s' "$input" | jq --argjson now "$(date +%s)" '
       ._cached_at = $now
@@ -20,12 +22,36 @@ if command -v jq >/dev/null 2>&1 && printf '%s' "$input" | jq empty >/dev/null 2
       | (if .rate_limits.seven_day.used_percentage != null then .rate_limits.seven_day.remaining_percentage = (100 - .rate_limits.seven_day.used_percentage) else . end)
       | (if .rate_limits.five_hour.resets_at != null then .rate_limits.five_hour.seconds_to_reset = (.rate_limits.five_hour.resets_at - $now) else . end)
       | (if .rate_limits.seven_day.resets_at != null then .rate_limits.seven_day.seconds_to_reset = (.rate_limits.seven_day.resets_at - $now) else . end)
-    ' > "$_cache" 2>/dev/null || printf '%s' "$input" > "$_cache"
+    ' > "$_cache_tmp" 2>/dev/null || printf '%s' "$input" > "$_cache_tmp"
 else
-    printf '%s' "$input" > "$_cache"
+    printf '%s' "$input" > "$_cache_tmp"
+fi
+mv "$_cache_tmp" "$_cache" 2>/dev/null || rm -f "$_cache_tmp"
+
+# Rendering below needs jq; without it, say so instead of erroring seven times.
+if ! command -v jq >/dev/null 2>&1; then
+    printf 'statusline: jq not installed\n'
+    exit 0
 fi
 
-cwd=$(echo "$input"          | jq -r '.cwd // empty')
+# Parse all scalar fields in one jq pass (this script runs on every refresh).
+# One value per line; none of these fields can meaningfully contain a newline.
+{
+    read -r session_id
+    read -r cwd
+    read -r model
+    read -r used_pct
+    read -r effort
+    read -r five_hour_pct
+    read -r five_hour_reset
+} < <(printf '%s' "$input" | jq -r '
+    (.session_id // ""),
+    (.cwd // ""),
+    (.model.display_name // ""),
+    (.context_window.used_percentage // ""),
+    (.effort.level // ""),
+    (.rate_limits.five_hour.used_percentage // ""),
+    (.rate_limits.five_hour.resets_at // "")' 2>/dev/null)
 raw_cwd="$cwd"
 
 # Shorten cwd: $GH takes priority over $REPO, which takes priority over ~
@@ -38,11 +64,6 @@ if [ -n "$cwd" ]; then
         cwd="~${cwd#$HOME}"
     fi
 fi
-model=$(echo "$input"        | jq -r '.model.display_name // empty')
-used_pct=$(echo "$input"     | jq -r '.context_window.used_percentage // empty')
-effort=$(echo "$input"       | jq -r '.effort.level // empty')
-five_hour_pct=$(echo "$input"  | jq -r '.rate_limits.five_hour.used_percentage // empty')
-five_hour_reset=$(echo "$input"| jq -r '.rate_limits.five_hour.resets_at // empty')
 
 # ANSI color codes
 RESET='\033[0m'
@@ -70,7 +91,6 @@ SEP="${COLOR_SEP} | ${RESET}"
 parts=()
 
 # Session id tail (last 4 chars) to match a terminal against the dashboard.
-session_id=$(echo "$input"   | jq -r '.session_id // empty')
 if [ -n "$session_id" ]; then
     parts+=("$(printf "${COLOR_DIM}#%s${RESET}" "${session_id: -4}")")
 fi
