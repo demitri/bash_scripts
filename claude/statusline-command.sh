@@ -10,23 +10,28 @@ input=$(cat)
 # cached copy with derived fields: remaining_percentage (100 - used),
 # seconds_to_reset, and _cached_at (write epoch, for staleness checks). The status
 # line rendered below still reads the raw $input, so the display is unchanged.
-# Fall back to raw caching if jq is missing or the payload isn't valid JSON, so
-# the cache is never lost or corrupted. The cache is published atomically
-# (write temp file, then mv) so concurrent readers never see partial JSON.
+# The cache is published atomically (write temp file, then mv) so concurrent
+# readers never see partial JSON. When jq deems the payload malformed the
+# previous good cache is kept (consumers can detect staleness via _cached_at);
+# without jq no validation is possible, and a current raw cache beats none.
 _cache="$HOME/.claude/statusline-last.json"
 _cache_tmp="$_cache.tmp.$$"
-if command -v jq >/dev/null 2>&1 && printf '%s' "$input" | jq empty >/dev/null 2>&1; then
-    printf '%s' "$input" | jq --argjson now "$(date +%s)" '
-      ._cached_at = $now
-      | (if .rate_limits.five_hour.used_percentage != null then .rate_limits.five_hour.remaining_percentage = (100 - .rate_limits.five_hour.used_percentage) else . end)
-      | (if .rate_limits.seven_day.used_percentage != null then .rate_limits.seven_day.remaining_percentage = (100 - .rate_limits.seven_day.used_percentage) else . end)
-      | (if .rate_limits.five_hour.resets_at != null then .rate_limits.five_hour.seconds_to_reset = (.rate_limits.five_hour.resets_at - $now) else . end)
-      | (if .rate_limits.seven_day.resets_at != null then .rate_limits.seven_day.seconds_to_reset = (.rate_limits.seven_day.resets_at - $now) else . end)
-    ' > "$_cache_tmp" 2>/dev/null || printf '%s' "$input" > "$_cache_tmp"
+if command -v jq >/dev/null 2>&1; then
+    if printf '%s' "$input" | jq empty >/dev/null 2>&1; then
+        printf '%s' "$input" | jq --argjson now "$(date +%s)" '
+          ._cached_at = $now
+          | (if .rate_limits.five_hour.used_percentage != null then .rate_limits.five_hour.remaining_percentage = (100 - .rate_limits.five_hour.used_percentage) else . end)
+          | (if .rate_limits.seven_day.used_percentage != null then .rate_limits.seven_day.remaining_percentage = (100 - .rate_limits.seven_day.used_percentage) else . end)
+          | (if .rate_limits.five_hour.resets_at != null then .rate_limits.five_hour.seconds_to_reset = (.rate_limits.five_hour.resets_at - $now) else . end)
+          | (if .rate_limits.seven_day.resets_at != null then .rate_limits.seven_day.seconds_to_reset = (.rate_limits.seven_day.resets_at - $now) else . end)
+        ' > "$_cache_tmp" 2>/dev/null || printf '%s' "$input" > "$_cache_tmp"
+        mv "$_cache_tmp" "$_cache" 2>/dev/null || rm -f "$_cache_tmp"
+    fi
+    # else: malformed payload — the previous good cache stays in place
 else
     printf '%s' "$input" > "$_cache_tmp"
+    mv "$_cache_tmp" "$_cache" 2>/dev/null || rm -f "$_cache_tmp"
 fi
-mv "$_cache_tmp" "$_cache" 2>/dev/null || rm -f "$_cache_tmp"
 
 # Rendering below needs jq; without it, say so instead of erroring seven times.
 if ! command -v jq >/dev/null 2>&1; then

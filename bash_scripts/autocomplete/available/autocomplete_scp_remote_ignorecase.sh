@@ -31,6 +31,14 @@
 #     construction changed (marked MODIFIED). After upgrading
 #     bash-completion, re-diff this against the framework copy.
 
+# The [${_c,,}${_c^^}] glob construction below requires bash >= 4
+# (macOS stock bash is 3.2 — this repo's Macs run bash built from source).
+if [ "${BASH_VERSINFO[0]}" -lt 4 ]; then
+    echo "${BASH_SOURCE[0]##*/}: requires bash >= 4 (this is $BASH_VERSION);" \
+        "case-insensitive remote scp completion DISABLED" >&2
+    return 0
+fi
+
 if ! declare -F _comp_load >/dev/null || ! _comp_load scp; then
     echo "${BASH_SOURCE[0]##*/}: bash-completion >= 2.12 framework not loaded;" \
         "case-insensitive remote scp completion DISABLED" >&2

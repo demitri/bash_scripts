@@ -127,13 +127,24 @@ case "$out" in *TestModel*) ok ;; *) bad "statusline missing model: $out" ;; esa
 case "$out" in *"42%"*) ok ;; *) bad "statusline missing context pct: $out" ;; esac
 check "statusline cache is valid JSON" sh -c "jq empty < \"$FAKEHOME/.claude/statusline-last.json\""
 
-# jq-less rendering (skippable if jq lives in the minimal PATH)
-if PATH=/usr/bin:/bin command -v jq >/dev/null 2>&1; then
-    echo "SKIP: jq present in /usr/bin:/bin; cannot test jq-less statusline"
-else
-    out="$(printf '%s' "$json" | HOME="$FAKEHOME" PATH=/usr/bin:/bin bash "$SL" 2>&1)"
-    case "$out" in *"jq not installed"*) ok ;; *) bad "statusline jq-less fallback missing: $out" ;; esac
-fi
+# jq-less rendering: build a PATH with everything except jq so the test runs
+# regardless of where jq is installed
+NOJQ="$TESTROOT/nojq_bin"
+mkdir -p "$NOJQ"
+for d in /bin /usr/bin; do
+    for c in "$d"/*; do
+        n="$(basename "$c")"
+        [ "$n" = "jq" ] && continue
+        [ -e "$NOJQ/$n" ] || ln -s "$c" "$NOJQ/$n"
+    done
+done
+out="$(printf '%s' "$json" | HOME="$FAKEHOME" PATH="$NOJQ" bash "$SL" 2>&1)"
+case "$out" in *"jq not installed"*) ok ;; *) bad "statusline jq-less fallback missing: $out" ;; esac
+
+# malformed payload must not clobber the last good cache
+cp "$FAKEHOME/.claude/statusline-last.json" "$TESTROOT/cache_before.json"
+printf 'this is not json' | HOME="$FAKEHOME" bash "$SL" >/dev/null 2>&1
+check "malformed input keeps previous cache" cmp -s "$TESTROOT/cache_before.json" "$FAKEHOME/.claude/statusline-last.json"
 
 # ---------------------------------------------------------------------- summary
 echo ""
