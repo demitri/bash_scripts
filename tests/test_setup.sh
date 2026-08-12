@@ -1,0 +1,137 @@
+#!/bin/bash
+#
+# Tests for setup.sh. Runs the installer from a copy of the repo against a
+# throwaway $HOME, so nothing outside the temp directory is ever touched.
+#
+# Usage: tests/test_setup.sh
+
+set -u
+
+TESTROOT="$(mktemp -d)" || { echo "mktemp failed" >&2; exit 1; }
+trap 'rm -rf "$TESTROOT"' EXIT
+
+REAL_REPO="$(cd "$(dirname "$0")/.." && pwd)"
+REPO="$TESTROOT/repo"
+FAKEHOME="$TESTROOT/home"
+
+mkdir -p "$REPO" "$FAKEHOME"
+cp -R "$REAL_REPO/bash_scripts" "$REAL_REPO/claude" "$REAL_REPO/setup.sh" "$REPO/" || { echo "repo copy failed" >&2; exit 1; }
+
+pass=0
+fail=0
+
+ok()   { pass=$((pass + 1)); }
+bad()  { echo "FAIL: $*" >&2; fail=$((fail + 1)); }
+check() { # check <description> <command...>
+    desc="$1"; shift
+    if "$@" >/dev/null 2>&1; then ok; else bad "$desc"; fi
+}
+
+run_setup() { HOME="$FAKEHOME" "$REPO/setup.sh"; }
+
+# ---------------------------------------------------------------- fresh install
+out="$(run_setup 2>&1)"; rc=$?
+[ $rc -eq 0 ] && ok || bad "fresh install: exit $rc; output: $out"
+check "stub created"            test -f "$FAKEHOME/.bash_scripts/environment_local.sh"
+check "core file installed"     test -f "$FAKEHOME/.bash_scripts/path.sh"
+check "symlink created"         test -L "$FAKEHOME/.bash_scripts/autocomplete/enabled/autocomplete.sh"
+check "hook added"              grep -q '^source \$HOME/.bash_scripts/_init.sh' "$FAKEHOME/.bash_profile"
+check "settings.json created"   test -f "$FAKEHOME/.claude/settings.json"
+check "template copy recorded"  test -f "$FAKEHOME/.claude/.settings.json.template.last"
+if grep -q "__HOME__" "$FAKEHOME/.claude/settings.json"; then bad "settings.json still contains __HOME__"; else ok; fi
+
+# ------------------------------------------------------------- idempotent rerun
+out="$(run_setup 2>&1)"; rc=$?
+[ $rc -eq 0 ] && ok || bad "rerun: exit $rc; output: $out"
+case "$out" in *"up to date"*) ok ;; *) bad "rerun not a no-op: $out" ;; esac
+
+# ------------------------------------------- local stub content never clobbered
+echo "export MY_SECRET=x" >> "$FAKEHOME/.bash_scripts/environment_local.sh"
+run_setup >/dev/null 2>&1
+check "local stub edits survive" grep -q "MY_SECRET" "$FAKEHOME/.bash_scripts/environment_local.sh"
+
+# ---------------------------------------------------- stale core file updated
+echo "# stale" >> "$FAKEHOME/.bash_scripts/aliases.sh"
+out="$(run_setup 2>&1)"; rc=$?
+[ $rc -eq 0 ] && ok || bad "update run: exit $rc"
+case "$out" in *"updated:"*) ok ;; *) bad "stale core file not updated: $out" ;; esac
+if grep -q "# stale" "$FAKEHOME/.bash_scripts/aliases.sh"; then bad "stale content still present"; else ok; fi
+check "backup of replaced file exists" sh -c "ls \"$FAKEHOME\"/.bash_scripts_backups/*/.bash_scripts/aliases.sh"
+
+# ----------------------------------------------------- old-layout migration
+E="$FAKEHOME/.bash_scripts/autocomplete/enabled"
+A="$FAKEHOME/.bash_scripts/autocomplete/available"
+rm "$E/autocomplete_scp.sh" && cp "$A/autocomplete_scp.sh" "$E/autocomplete_scp.sh"       # pristine copy
+rm "$E/autocomplete_wp.sh" && cp "$A/autocomplete_wp.sh" "$E/autocomplete_wp.sh"
+echo "# local edit" >> "$E/autocomplete_wp.sh"                                             # locally edited
+echo "complete -W 'a b' mytool" > "$E/autocomplete_mytool.sh"                              # machine-only
+mkdir "$E/somedir"                                                                         # nonsense entry
+out="$(run_setup 2>&1)"; rc=$?
+[ $rc -eq 2 ] && ok || bad "migration run should exit 2 (warnings), got $rc"
+check "pristine file became symlink"  test -L "$E/autocomplete_scp.sh"
+check "edited file left in place"     test -f "$E/autocomplete_wp.sh"
+if test -L "$E/autocomplete_wp.sh"; then bad "edited file wrongly converted to symlink"; else ok; fi
+case "$out" in *"differs from available"*) ok ;; *) bad "no warning for edited file" ;; esac
+case "$out" in *"no counterpart"*) ok ;; *) bad "no warning for machine-only file" ;; esac
+case "$out" in *"neither a regular file nor a symlink"*) ok ;; *) bad "no warning for directory entry" ;; esac
+rmdir "$E/somedir"
+# resolve the deliberately-unresolved states so later scenarios run warning-free
+# (these warnings repeat every run by design — they are actionable TODOs)
+rm "$E/autocomplete_mytool.sh" "$E/autocomplete_wp.sh"
+ln -s ../available/autocomplete_wp.sh "$E/autocomplete_wp.sh"
+out="$(run_setup 2>&1)"; rc=$?
+[ $rc -eq 0 ] && ok || bad "run after resolving migration leftovers should be clean, got $rc: $out"
+
+# ------------------------------------------------- commented-out hook re-added
+sed -e 's|^source \$HOME/.bash_scripts/_init.sh|#source $HOME/.bash_scripts/_init.sh|' "$FAKEHOME/.bash_profile" > "$FAKEHOME/.bash_profile.tmp"
+mv "$FAKEHOME/.bash_profile.tmp" "$FAKEHOME/.bash_profile"
+run_setup >/dev/null 2>&1
+check "hook re-added when commented out" grep -q '^source \$HOME/.bash_scripts/_init.sh' "$FAKEHOME/.bash_profile"
+
+# --------------------------------- settings.json divergence warns only on change
+python3 - "$FAKEHOME/.claude/settings.json" <<'EOF' 2>/dev/null || sed -i.bak 's/{/{ "_localized": true,/' "$FAKEHOME/.claude/settings.json"
+import json, sys
+p = sys.argv[1]
+d = json.load(open(p)); d["_localized"] = True
+json.dump(d, open(p, "w"), indent=2)
+EOF
+out="$(run_setup 2>&1)"; rc=$?
+[ $rc -eq 0 ] && ok || bad "diverged settings with unchanged template should be silent, got exit $rc: $out"
+# now change the template: the next run should warn exactly once
+# (must be a substantive change: trailing newlines are normalized away by the render)
+printf '{"_template_test": 1}\n' >> "$REPO/claude/settings.json.template"
+out="$(run_setup 2>&1)"; rc=$?
+[ $rc -eq 2 ] && ok || bad "changed template should warn (exit 2), got $rc: $out"
+case "$out" in *"template changed"*) ok ;; *) bad "no template-change warning: $out" ;; esac
+out="$(run_setup 2>&1)"; rc=$?
+[ $rc -eq 0 ] && ok || bad "template-change warning repeated on next run: $out"
+
+# ------------------------------------------ _init.sh: empty enabled/, broken link
+rm "$E"/autocomplete*
+err="$(HOME="$FAKEHOME" bash -c "source \"$FAKEHOME/.bash_scripts/_init.sh\"" 2>&1 >/dev/null)"
+case "$err" in *"No such file"*) bad "_init.sh errors on empty enabled/: $err" ;; *) ok ;; esac
+ln -s ../available/does_not_exist.sh "$E/autocomplete_broken.sh"
+err="$(HOME="$FAKEHOME" bash -c "source \"$FAKEHOME/.bash_scripts/_init.sh\"" 2>&1 >/dev/null)"
+case "$err" in *"broken autocomplete symlink"*) ok ;; *) bad "_init.sh silent on broken symlink" ;; esac
+rm "$E/autocomplete_broken.sh"
+
+# ------------------------------------------------------------------- statusline
+SL="$REPO/claude/statusline-command.sh"
+json='{"session_id":"abcd1234","cwd":"'"$FAKEHOME"'/somewhere","model":{"display_name":"TestModel"},"context_window":{"used_percentage":42}}'
+out="$(printf '%s' "$json" | HOME="$FAKEHOME" bash "$SL" 2>&1)"
+case "$out" in *TestModel*) ok ;; *) bad "statusline missing model: $out" ;; esac
+case "$out" in *"42%"*) ok ;; *) bad "statusline missing context pct: $out" ;; esac
+check "statusline cache is valid JSON" sh -c "jq empty < \"$FAKEHOME/.claude/statusline-last.json\""
+
+# jq-less rendering (skippable if jq lives in the minimal PATH)
+if PATH=/usr/bin:/bin command -v jq >/dev/null 2>&1; then
+    echo "SKIP: jq present in /usr/bin:/bin; cannot test jq-less statusline"
+else
+    out="$(printf '%s' "$json" | HOME="$FAKEHOME" PATH=/usr/bin:/bin bash "$SL" 2>&1)"
+    case "$out" in *"jq not installed"*) ok ;; *) bad "statusline jq-less fallback missing: $out" ;; esac
+fi
+
+# ---------------------------------------------------------------------- summary
+echo ""
+echo "$pass passed, $fail failed"
+[ $fail -eq 0 ] || exit 1
