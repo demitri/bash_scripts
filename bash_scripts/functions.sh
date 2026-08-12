@@ -31,5 +31,8 @@ cd() {
 giturl ()
 {
     git rev-parse --is-inside-work-tree >/dev/null 2>&1 || { echo "not a git repo" >&2; return 1; }
-    git remote get-url "$(git remote | grep -qx origin && echo origin || git remote | head -n1)"
+    local remote
+    remote="$(git remote | grep -qx origin && echo origin || git remote | head -n1)"
+    [ -n "$remote" ] || { echo "no remotes configured" >&2; return 1; }
+    git remote get-url "$remote"
 }

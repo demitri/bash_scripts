@@ -41,7 +41,9 @@ case "$(uname -s)" in
 esac
 
 export SRC=/usr/local/src
-export OPENSSL_ROOT_DIR=/usr/local/openssl
+# only where it exists — set unconditionally it misleads CMake into failing
+# rather than falling back to the system OpenSSL
+if [ -d /usr/local/openssl ]; then export OPENSSL_ROOT_DIR=/usr/local/openssl; fi
 
 export HOMEBREW_NO_ANALYTICS=1
 
@@ -59,9 +61,11 @@ export NVM_DIR="$HOME/.nvm"
 # env node` scripts, GUI-launched tools). nvm itself stays lazy-loaded below,
 # used only for version management (`nvm use`, `nvm install`).
 if [ -d "$NVM_DIR/versions/node" ]; then
-	# Backslash-escape every command below: this file is sourced after
-	# aliases.sh, and e.g. `grep` is aliased to add `-n` (line numbers) which
-	# would corrupt the parsed version string.
+	# Backslash-escape every command below as a defense against aliases like
+	# `grep` adding `-n` (line numbers), which would corrupt the parsed
+	# version string. _init.sh now sources aliases.sh after this file, so the
+	# escapes are belt-and-braces — but they keep this block safe even if the
+	# sourcing order changes or the file is sourced by hand mid-session.
 	_nvm_default="$(\cat "$NVM_DIR/alias/default" 2>/dev/null)"
 	case "$_nvm_default" in
 		v[0-9]*) _nvm_ver="$_nvm_default" ;;                                                                          # concrete, e.g. v22.21.0
@@ -69,7 +73,11 @@ if [ -d "$NVM_DIR/versions/node" ]; then
 		*)       _nvm_ver="$(\ls -1 "$NVM_DIR/versions/node" 2>/dev/null | \sort -V | \tail -1)" ;;                  # alias/empty -> highest installed
 	esac
 	if [ -n "$_nvm_ver" ] && [ -x "$NVM_DIR/versions/node/$_nvm_ver/bin/node" ]; then
-		export PATH="$NVM_DIR/versions/node/$_nvm_ver/bin:$PATH"
+		# guarded so re-sourcing _init.sh doesn't grow PATH
+		case ":$PATH:" in
+			*":$NVM_DIR/versions/node/$_nvm_ver/bin:"*) ;;
+			*) export PATH="$NVM_DIR/versions/node/$_nvm_ver/bin:$PATH" ;;
+		esac
 	fi
 	unset _nvm_default _nvm_ver
 fi

@@ -1,13 +1,22 @@
 
-export PATH=${PATH}:${HOME}/bin
-export PATH=${PATH}:${HOME}/.bash_scripts/bin
-export PATH=${PATH}:${HOME}/.npm-global/bin
-export PATH=${PATH}:${HOME}/.local/bin
+# Append/prepend only when absent, so re-sourcing _init.sh (e.g.
+# 'source ~/.bash_profile' after an edit) never grows PATH. Also available
+# to path_local.sh.
+_path_append()  { case ":$PATH:" in *":$1:"*) ;; *) export PATH="$PATH:$1" ;; esac; }
+_path_prepend() { case ":$PATH:" in *":$1:"*) ;; *) export PATH="$1:$PATH" ;; esac; }
+
+_path_append "$HOME/bin"
+_path_append "$HOME/.bash_scripts/bin"
+_path_append "$HOME/.npm-global/bin"
+_path_append "$HOME/.local/bin"
 
 # rust language
-export PATH=${PATH}:${HOME}/.cargo/bin
+_path_append "$HOME/.cargo/bin"
 
-export ACLOCAL_PATH=/usr/local/pkg-config/share/aclocal:$ACLOCAL_PATH
+case ":${ACLOCAL_PATH:-}:" in
+	*":/usr/local/pkg-config/share/aclocal:"*) ;;
+	*) export ACLOCAL_PATH=/usr/local/pkg-config/share/aclocal${ACLOCAL_PATH:+:$ACLOCAL_PATH} ;;
+esac
 
 _add_local_programs_to_path()
 {
@@ -37,7 +46,7 @@ _add_local_programs_to_path()
 		[ "$dirname" = "gfortran" ] && continue
 
 		if [ -d "$dirpath/bin" ] ; then
-			export PATH=$dirpath/bin:${PATH}
+			_path_prepend "$dirpath/bin"
 		fi
 	done
 }
@@ -46,8 +55,9 @@ _add_local_programs_to_path
 
 # anaconda goes LAST, after /usr/bin, so the Xcode toolchain wins. Tools that
 # exist only in anaconda (conda, meson, ...) still resolve; python3/pip3 are
-# symlinked into ~/.local/bin, which is first on PATH.
-[ -d /usr/local/anaconda/bin ] && export PATH="${PATH}:/usr/local/anaconda/bin"
+# symlinked into ~/.local/bin, which precedes anaconda on PATH (though not the
+# /usr/local/*/bin entries prepended above).
+if [ -d /usr/local/anaconda/bin ]; then _path_append /usr/local/anaconda/bin; fi
 
 # TODO: http://www.cyberciti.biz/faq/bash-for-loop/
 

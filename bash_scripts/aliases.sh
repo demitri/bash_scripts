@@ -12,7 +12,6 @@ alias gs="git status"
 alias top=" top -F -R -o cpu -s 5"
 alias diff='diff -r --exclude=.DS_Store '
 alias json_pretty='python -mjson.tool | pygmentize -l json'
-alias grep="grep --exclude-dir=__pycache__ -n"
 alias pythonhttpd="python -m http.server --bind 127.0.0.1 "
 alias screenhelp="echo;echo screen help;echo;echo start a new screen with name : 'screen -S <name>';echo list running screens\ \ \ \ \ \ \ \ \ : 'screen -ls'; echo attach to a running session\ \ : 'screen -x';echo attach to session name\ \ \ \ \ \ \ : 'screen -r <name>';echo detach running screen\ \ \ \ \ \ \ \ : ^a d;echo"
 alias sshproxy="ssh -D 8123 -C "
@@ -32,7 +31,9 @@ if [ -x "/usr/local/tar/bin/tar" ] ; then
     alias gtar="/usr/local/tar/bin/tar"
 fi
 
-alias grep="grep --color=auto -n"
+# single grep alias: an earlier separate one carrying --exclude-dir was
+# silently shadowed by this line; merged so both take effect
+alias grep="grep --color=auto --exclude-dir=__pycache__ -n"
 alias grepnojson="grep --exclude='*.json'"
 # can also set: export GREP_OPTIONS='--color=always'
 # see also: https://stackoverflow.com/questions/981601/colorized-grep-viewing-the-entire-file-with-highlighted-matches
