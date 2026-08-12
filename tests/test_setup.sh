@@ -207,6 +207,31 @@ cp "$REPO/claude/CLAUDE.md" "$FAKEHOME/.claude/CLAUDE.md"
 out="$(run_setup 2>&1)"; rc=$?
 [ $rc -eq 0 ] && ok || bad "merged CLAUDE.md should sync silently, got $rc: $out"
 
+# ---------------------------------------------- symlink-protection branches
+# these are the data-protection paths: a regression here silently rewrites a
+# file the user manages elsewhere (e.g. a dotfiles checkout)
+printf '# sentinel aliases\n' > "$TESTROOT/sentinel_aliases.sh"
+mv "$FAKEHOME/.bash_scripts/aliases.sh" "$TESTROOT/aliases.real"
+ln -s "$TESTROOT/sentinel_aliases.sh" "$FAKEHOME/.bash_scripts/aliases.sh"
+out="$(run_setup 2>&1)"; rc=$?
+[ $rc -eq 2 ] && ok || bad "symlinked core file should warn (exit 2), got $rc: $out"
+case "$out" in *"aliases.sh is a symlink"*) ok ;; *) bad "no symlink warning for aliases.sh: $out" ;; esac
+check "symlink target not written through" grep -q "sentinel aliases" "$TESTROOT/sentinel_aliases.sh"
+rm "$FAKEHOME/.bash_scripts/aliases.sh"
+mv "$TESTROOT/aliases.real" "$FAKEHOME/.bash_scripts/aliases.sh"
+
+printf '# sentinel claude\n' > "$TESTROOT/sentinel_claude.md"
+mv "$FAKEHOME/.claude/CLAUDE.md" "$TESTROOT/claude.real"
+rm -f "$FAKEHOME/.claude/.CLAUDE.md.last"
+ln -s "$TESTROOT/sentinel_claude.md" "$FAKEHOME/.claude/CLAUDE.md"
+out="$(run_setup 2>&1)"; rc=$?
+case "$out" in *"CLAUDE.md is a symlink"*) ok ;; *) bad "no symlink diagnostic for CLAUDE.md: $out" ;; esac
+check "CLAUDE.md symlink target not written through" grep -q "sentinel claude" "$TESTROOT/sentinel_claude.md"
+if [ -e "$FAKEHOME/.claude/.CLAUDE.md.last" ]; then bad ".CLAUDE.md.last recorded for a symlinked CLAUDE.md (no install happened)"; else ok; fi
+rm "$FAKEHOME/.claude/CLAUDE.md"
+mv "$TESTROOT/claude.real" "$FAKEHOME/.claude/CLAUDE.md"
+run_setup >/dev/null 2>&1   # restore synced state (.CLAUDE.md.last rewritten)
+
 # ---------------------------- template rendering with metacharacters in $HOME
 # & is a backreference in sed and in bash >= 5.2 patsub_replacement. The
 # shebang bash may be too old to exhibit the bug (macOS /bin/bash is 3.2), so

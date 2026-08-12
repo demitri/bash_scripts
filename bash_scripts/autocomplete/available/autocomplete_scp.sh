@@ -55,8 +55,12 @@ _scp_remote_path_completion() {
             COMPREPLY[i]="$raw${COMPREPLY[i]#"$path"}"
         done
         # keep the cursor flush so path completion can continue (bash >= 4;
-        # on 3.2 the only cost is a trailing space)
-        type compopt >/dev/null 2>&1 && compopt -o nospace
+        # on 3.2 the only cost is a trailing space). Only when something
+        # matched — with zero completions the -o default filename fallback
+        # runs and should keep its normal trailing space.
+        if [ ${#COMPREPLY[@]} -gt 0 ]; then
+            type compopt >/dev/null 2>&1 && compopt -o nospace || :
+        fi
         return 0
     fi
 
@@ -64,8 +68,9 @@ _scp_remote_path_completion() {
     # that matches no host falls back to regular filename completion).
     COMPREPLY=($(compgen -W "$(_scp_host_completion)" -- "$cur"))
     # a completed hostname is continued with ':', so no trailing space either
+    # (|| : keeps the function's exit status clean on bash 3.2, no compopt)
     if [ ${#COMPREPLY[@]} -gt 0 ]; then
-        type compopt >/dev/null 2>&1 && compopt -o nospace
+        type compopt >/dev/null 2>&1 && compopt -o nospace || :
     fi
 }
 
