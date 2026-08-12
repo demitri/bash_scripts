@@ -55,6 +55,13 @@ install_file() {
     local from to
     from="$1"
     to="$2"
+    if [ -L "$to" ]; then
+        # a symlinked destination (e.g. into a dotfiles checkout) is the
+        # user's own management scheme — writing through it would edit the
+        # link target behind their back
+        warn "$to is a symlink — not touched; manage it manually"
+        return 0
+    fi
     if [ ! -e "$to" ]; then
         cp -p "$from" "$to" || die "copy of $from to $to failed"
         note "installed: $to"
@@ -157,6 +164,13 @@ hook='source $HOME/.bash_scripts/_init.sh'
 if [ -f "$startup_file" ] && grep -q '^[^#]*\.bash_scripts/_init\.sh' "$startup_file"; then
     :   # already hooked in
 else
+    # bash reads only the FIRST of .bash_profile/.bash_login/.profile —
+    # creating .bash_profile would silently disable an existing one of the others
+    if [ ! -e "$startup_file" ] && [ "$startup_file" = "$HOME/.bash_profile" ]; then
+        for older in "$HOME/.bash_login" "$HOME/.profile"; do
+            [ -f "$older" ] && warn "creating $startup_file stops bash from reading existing $older — merge its contents if needed"
+        done
+    fi
     [ -e "$startup_file" ] && backup "$startup_file"
     { echo ''; echo "$hook"; } >> "$startup_file" || die "cannot append to $startup_file"
     note "hooked:    $hook  (in $startup_file)"
@@ -167,7 +181,21 @@ fi
 if [ -d "$CLAUDE_SRC" ]; then
     mkdir -p "$CLAUDE_DEST" || die "cannot create $CLAUDE_DEST"
 
-    install_file "$CLAUDE_SRC/CLAUDE.md" "$CLAUDE_DEST/CLAUDE.md"
+    # CLAUDE.md syncs from the repo, but Claude Code's memory shortcut appends
+    # to the installed copy, so blind overwriting could revert memories. The
+    # last-installed copy (.CLAUDE.md.last) detects this: an installed file
+    # matching neither the repo version nor the last install holds local
+    # edits — leave it and warn (fold the edits into the repo to resume
+    # syncing). Otherwise it is unmodified and updates freely.
+    claude_md_last="$CLAUDE_DEST/.CLAUDE.md.last"
+    if [ -e "$CLAUDE_DEST/CLAUDE.md" ] \
+        && ! cmp -s "$CLAUDE_DEST/CLAUDE.md" "$CLAUDE_SRC/CLAUDE.md" \
+        && { [ ! -e "$claude_md_last" ] || ! cmp -s "$CLAUDE_DEST/CLAUDE.md" "$claude_md_last"; }; then
+        warn "CLAUDE.md has local edits (memories?) — not overwritten; fold them into the repo copy to resume syncing"
+    else
+        install_file "$CLAUDE_SRC/CLAUDE.md" "$CLAUDE_DEST/CLAUDE.md"
+        cp -p "$CLAUDE_SRC/CLAUDE.md" "$claude_md_last" || die "writing $claude_md_last failed"
+    fi
     install_file "$CLAUDE_SRC/statusline-command.sh" "$CLAUDE_DEST/statusline-command.sh"
 
     # The statusline script requires jq to render.
@@ -186,6 +214,10 @@ if [ -d "$CLAUDE_SRC" ]; then
     shopt -u patsub_replacement 2>/dev/null || :
     template_content="$(cat "$CLAUDE_SRC/settings.json.template")" || die "reading settings.json.template failed"
     rendered="${template_content//__HOME__/$HOME}"
+    # -s + length check: plain 'jq -e .' would accept a multi-document stream
+    if command -v jq >/dev/null 2>&1 && ! printf '%s\n' "$rendered" | jq -e -s 'length == 1 and (.[0] | type) == "object"' >/dev/null 2>&1; then
+        die "rendered settings.json is not a single valid JSON object — check settings.json.template"
+    fi
     if [ ! -e "$CLAUDE_DEST/settings.json" ]; then
         printf '%s\n' "$rendered" > "$CLAUDE_DEST/settings.json" || die "writing settings.json failed"
         note "installed: $CLAUDE_DEST/settings.json"
