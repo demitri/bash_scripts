@@ -41,6 +41,7 @@ note() { echo "  $*"; }
 
 # Back up a file (path given absolute, must live under $HOME) before changing it.
 backup() {
+    local src_file rel
     src_file="$1"
     rel="${src_file#"$HOME"/}"
     [ "$rel" = "$src_file" ] && die "backup: $src_file is not under \$HOME"
@@ -51,6 +52,7 @@ backup() {
 # Copy $1 (source file) to $2 (destination file) if missing or different,
 # backing up a differing destination first.
 install_file() {
+    local from to
     from="$1"
     to="$2"
     if [ ! -e "$to" ]; then
@@ -177,7 +179,9 @@ if [ -d "$CLAUDE_SRC" ]; then
     # *template* changed since the previous run — an already-acknowledged
     # local divergence stays silent.
     template_last="$CLAUDE_DEST/.settings.json.template.last"
-    rendered="$(sed "s|__HOME__|$HOME|g" "$CLAUDE_SRC/settings.json.template")" || die "rendering settings.json.template failed"
+    # bash substitution, not sed: sed would misparse &, \ or | in $HOME
+    template_content="$(cat "$CLAUDE_SRC/settings.json.template")" || die "reading settings.json.template failed"
+    rendered="${template_content//__HOME__/$HOME}"
     if [ ! -e "$CLAUDE_DEST/settings.json" ]; then
         printf '%s\n' "$rendered" > "$CLAUDE_DEST/settings.json" || die "writing settings.json failed"
         note "installed: $CLAUDE_DEST/settings.json"

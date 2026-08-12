@@ -121,8 +121,12 @@ if [ -n "$cwd" ]; then
         # Linked worktree detection: in the main checkout, --git-dir and
         # --git-common-dir are the same path; in a linked worktree they differ
         # (git-dir points into <main-repo>/.git/worktrees/<name>).
-        gitdir=$(git -C "$raw_cwd" rev-parse --git-dir 2>/dev/null)
-        commondir=$(git -C "$raw_cwd" rev-parse --git-common-dir 2>/dev/null)
+        # --path-format=absolute (git >= 2.31) is required: without it the two
+        # come back in different forms from a subdirectory (absolute vs
+        # relative) and every subdir session shows a bogus worktree badge.
+        # On older git both calls fail -> both empty -> no badge, never a false one.
+        gitdir=$(git -C "$raw_cwd" rev-parse --path-format=absolute --git-dir 2>/dev/null)
+        commondir=$(git -C "$raw_cwd" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)
         if [ -n "$gitdir" ] && [ -n "$commondir" ] && [ "$gitdir" != "$commondir" ]; then
             wt_name=$(basename "$(git -C "$raw_cwd" rev-parse --show-toplevel 2>/dev/null)")
             if [ -n "$wt_name" ]; then
@@ -169,6 +173,7 @@ if [ -n "$five_hour_pct" ]; then
     rate_str="$(printf "${LIMIT_COLOR}5h: %d%%${RESET}" "$five_hour_int")"
 
     # Append reset time (EST) when usage >= 70%
+    five_hour_reset="${five_hour_reset%.*}"   # BSD date -r rejects fractional epochs
     if [ "$five_hour_int" -ge 70 ] && [ -n "$five_hour_reset" ]; then
         if [[ "$(uname)" == "Darwin" ]]; then
             reset_time=$(TZ="America/New_York" date -r "$five_hour_reset" +"%H:%M")

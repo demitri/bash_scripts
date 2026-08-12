@@ -35,6 +35,9 @@ case "$(uname -s)" in
 	Linux)
 		export GH=$HOME/repositories
 		;;
+	*)
+		echo "environment.sh: no \$GH/\$REPO repo-location convention for $(uname -s)" >&2
+		;;
 esac
 
 export SRC=/usr/local/src

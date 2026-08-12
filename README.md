@@ -42,11 +42,11 @@ Also included is a template file for a `.ssh/config` with my standard settings.
 
 ### Claude Code Configuration
 
-The `claude/` directory contains portable Claude Code configuration:
+The `claude/` directory contains portable Claude Code configuration, installed to `~/.claude/` by `setup.sh`:
 
-- `CLAUDE.md` — global instructions, including the code review protocol (copy to `~/.claude/`)
-- `statusline-command.sh` — custom status line script (copy to `~/.claude/`)
-- `settings.json.template` — portable settings (copy to `~/.claude/settings.json`, replace `__HOME__` with your actual home path)
+- `CLAUDE.md` — global instructions, including the code review protocol (kept in sync on update runs)
+- `statusline-command.sh` — custom status line script (kept in sync on update runs)
+- `settings.json.template` — rendered to `~/.claude/settings.json` (with `__HOME__` substituted) on first install only; the live file accumulates machine-local state and is never overwritten
 
 ### Machine-Specific Overrides
 
