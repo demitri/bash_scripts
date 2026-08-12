@@ -225,6 +225,7 @@ mv "$FAKEHOME/.claude/CLAUDE.md" "$TESTROOT/claude.real"
 rm -f "$FAKEHOME/.claude/.CLAUDE.md.last"
 ln -s "$TESTROOT/sentinel_claude.md" "$FAKEHOME/.claude/CLAUDE.md"
 out="$(run_setup 2>&1)"; rc=$?
+[ $rc -eq 2 ] && ok || bad "symlinked CLAUDE.md should warn (exit 2), got $rc: $out"
 case "$out" in *"CLAUDE.md is a symlink"*) ok ;; *) bad "no symlink diagnostic for CLAUDE.md: $out" ;; esac
 check "CLAUDE.md symlink target not written through" grep -q "sentinel claude" "$TESTROOT/sentinel_claude.md"
 if [ -e "$FAKEHOME/.claude/.CLAUDE.md.last" ]; then bad ".CLAUDE.md.last recorded for a symlinked CLAUDE.md (no install happened)"; else ok; fi
