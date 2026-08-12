@@ -35,7 +35,7 @@ args = parser.parse_args()
 
 def package_list_from_url():
 	# fetch list of PyPi packages
-	response = urllib.request.urlopen('https://pypi.python.org/simple/') # simple list of all packages
+	response = urllib.request.urlopen('https://pypi.python.org/simple/', timeout=5) # simple list of all packages
 	html = response.read().decode("utf-8")
 	package_list = re.findall("'>([^<]+)</a>", html)
 	return package_list
@@ -45,7 +45,7 @@ pypi_package_list_file = os.path.join(autocomplete_cache_directory, 'pypi_packag
 
 if os.path.exists(autocomplete_cache_directory) == False:
 	# create cache directory
-	os.makedirs(autocomplete_cache_directory.as_posix())
+	os.makedirs(autocomplete_cache_directory)
 
 package_list = None
 

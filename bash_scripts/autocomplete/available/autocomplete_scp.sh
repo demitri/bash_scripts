@@ -25,10 +25,11 @@ _scp_remote_path_completion() {
     if [[ "$cur" =~ ^([^:]+):(.+)?$ ]]; then
         server="${BASH_REMATCH[1]}"  # Extract server name
         path="${BASH_REMATCH[2]}"   # Extract path if provided
-    elif [[ "$prev" =~ ^([^:]+):(.+)?$ ]]; then
-        server="${BASH_REMATCH[1]}"  # Handle space-separated paths
-        path="${BASH_REMATCH[2]}"
-        cur="$prev$cur"  # Combine partial paths
+    elif [[ "$prev" =~ ^([^:]+):(.*)$ ]]; then
+        # COMP_WORDBREAKS contains ':', so "host:Downl" arrives split as
+        # prev="host:" cur="Downl" — the typed path is prev's remainder + cur
+        server="${BASH_REMATCH[1]}"
+        path="${BASH_REMATCH[2]}$cur"
     else
         # No remote server pattern, complete hostnames
         COMPREPLY=($(compgen -W "$(_scp_host_completion)" -- "$cur"))
@@ -41,8 +42,9 @@ _scp_remote_path_completion() {
         [[ "$prefix" == "." ]] && prefix=""  # Remove default "."
         prefix="${prefix%/}/"       # Ensure trailing slash
 
-        # Query remote directory listing with SSH
-        remote_output=$(ssh -o ConnectTimeout=2 "$server" "compgen -o dirnames -- '$prefix'" 2>/dev/null)
+        # Query remote directory listing with SSH. printf %q quotes the
+        # user-typed prefix so it can never be parsed as remote shell syntax.
+        remote_output=$(ssh -o ConnectTimeout=2 "$server" "compgen -o dirnames -- $(printf '%q' "$prefix")" 2>/dev/null)
 
         # Process results and add matches
         if [[ $? -eq 0 ]]; then

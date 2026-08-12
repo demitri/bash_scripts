@@ -102,16 +102,16 @@ complete -F _pip_install pip
 #     case ${COMP_CWORD} in
 #         1)
 #         	# top level commands here
-#             COMPREPLY=($(compgen -W "cmd1 cmd2" -- ${cur}))
+#             COMPREPLY=($(compgen -W "cmd1 cmd2" -- "${cur}"))
 #             ;;
 #         2)
 #         	# second level commands, per top level command
 #             case ${prev} in
 #                 'cmd1')
-#                     COMPREPLY=($(compgen -W "sub1 sub2 sub3" -- ${cur}))
+#                     COMPREPLY=($(compgen -W "sub1 sub2 sub3" -- "${cur}"))
 #                     ;;
 #                 'cmd2')
-#                     COMPREPLY=($(compgen -W "sub4 sub5 sub6" -- ${cur}))
+#                     COMPREPLY=($(compgen -W "sub4 sub5 sub6" -- "${cur}"))
 #                     ;;
 #             esac
 #             ;;
