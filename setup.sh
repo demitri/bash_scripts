@@ -179,7 +179,11 @@ if [ -d "$CLAUDE_SRC" ]; then
     # *template* changed since the previous run — an already-acknowledged
     # local divergence stays silent.
     template_last="$CLAUDE_DEST/.settings.json.template.last"
-    # bash substitution, not sed: sed would misparse &, \ or | in $HOME
+    # bash substitution, not sed: sed would misparse &, \ or | in $HOME.
+    # bash >= 5.2 gives ${var//} replacement the same & backreference behavior
+    # (patsub_replacement, on by default) — disable it where it exists. Quoting
+    # the replacement instead is NOT portable: bash 3.2 inserts literal quotes.
+    shopt -u patsub_replacement 2>/dev/null || :
     template_content="$(cat "$CLAUDE_SRC/settings.json.template")" || die "reading settings.json.template failed"
     rendered="${template_content//__HOME__/$HOME}"
     if [ ! -e "$CLAUDE_DEST/settings.json" ]; then

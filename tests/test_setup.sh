@@ -156,6 +156,15 @@ check "multi-document input keeps previous cache" cmp -s "$TESTROOT/cache_before
 out="$(HOME="$FAKEHOME" bash -ic 'set -e; source "$HOME/.bash_scripts/_init.sh"; echo AFTER_SOURCE' 2>/dev/null)"
 case "$out" in *AFTER_SOURCE*) ok ;; *) bad "set -e caller aborted while sourcing _init.sh" ;; esac
 
+# ---------------------------- template rendering with metacharacters in $HOME
+# & is a backreference in sed and in bash >= 5.2 patsub_replacement; on this
+# platform's bash 3.2 the bug cannot reproduce, but the test guards Linux runs.
+AMPHOME="$TESTROOT/amp & home"
+mkdir -p "$AMPHOME"
+HOME="$AMPHOME" "$REPO/setup.sh" >/dev/null 2>&1
+if grep -q "__HOME__" "$AMPHOME/.claude/settings.json"; then bad "\$HOME with & left __HOME__ in settings.json"; else ok; fi
+check "\$HOME with & rendered into settings.json" grep -qF "$AMPHOME" "$AMPHOME/.claude/settings.json"
+
 # ---------------------------------------------------------------------- summary
 echo ""
 echo "$pass passed, $fail failed"
