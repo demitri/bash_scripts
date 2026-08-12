@@ -127,6 +127,10 @@ ln -s ../available/does_not_exist.sh "$E/autocomplete_broken.sh"
 err="$(HOME="$FAKEHOME" bash -ic "source \"$FAKEHOME/.bash_scripts/_init.sh\"" 2>&1 >/dev/null)"
 case "$err" in *"No such file"*|*"does_not_exist"*) ok ;; *) bad "broken symlink not surfaced: $err" ;; esac
 rm "$E/autocomplete_broken.sh"
+# restore the default enabled set removed above — later scenarios rely on it
+for link in "$REPO"/bash_scripts/autocomplete/enabled/*; do
+    ln -sf "$(readlink "$link")" "$E/$(basename "$link")"
+done
 
 # ------------------------------------------------------------------- statusline
 SL="$REPO/claude/statusline-command.sh"
@@ -164,6 +168,36 @@ check "multi-document input keeps previous cache" cmp -s "$TESTROOT/cache_before
 # sourcing the whole init chain must survive a set -e caller
 out="$(HOME="$FAKEHOME" bash -ic 'set -e; source "$HOME/.bash_scripts/_init.sh"; echo AFTER_SOURCE' 2>/dev/null)"
 case "$out" in *AFTER_SOURCE*) ok ;; *) bad "set -e caller aborted while sourcing _init.sh" ;; esac
+
+# ------------------------------ runtime completion registration (login shell)
+# assert the final complete -p state, not just that files sourced without error
+out="$(HOME="$FAKEHOME" bash -lic 'complete -p scp' 2>/dev/null)"
+case "$out" in *_scp_remote_path_completion*) ok ;; *) bad "scp completion not registered in login shell: $out" ;; esac
+case "$out" in *"-o default"*) ok ;; *) bad "scp completion lacks -o default fallback: $out" ;; esac
+
+# ------------------------------------------- enabled/ loader-contract warning
+touch "$E/notes.txt"
+out="$(run_setup 2>&1)"
+case "$out" in *"will never load"*) ok ;; *) bad "no loader-contract warning for enabled/notes.txt: $out" ;; esac
+rm "$E/notes.txt"
+
+# ------------------------------------------ CLAUDE.md local-edit protection
+echo "# local memory" >> "$FAKEHOME/.claude/CLAUDE.md"
+out="$(run_setup 2>&1)"; rc=$?
+[ $rc -eq 0 ] && ok || bad "edited CLAUDE.md with unchanged repo copy should be silent, got $rc: $out"
+check "local CLAUDE.md edits survive" grep -q "local memory" "$FAKEHOME/.claude/CLAUDE.md"
+# repo copy changes: warn once, do not overwrite, then stay quiet
+printf '\n# repo update\n' >> "$REPO/claude/CLAUDE.md"
+out="$(run_setup 2>&1)"; rc=$?
+[ $rc -eq 2 ] && ok || bad "edited CLAUDE.md + changed repo copy should warn (exit 2), got $rc: $out"
+case "$out" in *"CLAUDE.md has local edits"*) ok ;; *) bad "no CLAUDE.md local-edit warning: $out" ;; esac
+check "CLAUDE.md still not overwritten" grep -q "local memory" "$FAKEHOME/.claude/CLAUDE.md"
+out="$(run_setup 2>&1)"; rc=$?
+[ $rc -eq 0 ] && ok || bad "CLAUDE.md warning repeated on next run: $out"
+# user merges (installed copy matches repo again): syncing resumes silently
+cp "$REPO/claude/CLAUDE.md" "$FAKEHOME/.claude/CLAUDE.md"
+out="$(run_setup 2>&1)"; rc=$?
+[ $rc -eq 0 ] && ok || bad "merged CLAUDE.md should sync silently, got $rc: $out"
 
 # ---------------------------- template rendering with metacharacters in $HOME
 # & is a backreference in sed and in bash >= 5.2 patsub_replacement. The
