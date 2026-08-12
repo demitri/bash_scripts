@@ -34,7 +34,10 @@ if command -v jq >/dev/null 2>&1; then
         ' > "$_cache_tmp" 2>/dev/null && [ -s "$_cache_tmp" ]; then
         mv "$_cache_tmp" "$_cache" 2>/dev/null || rm -f "$_cache_tmp"
     else
+        # keep the last good cache, but say so — a silently dead cache
+        # pipeline would look identical to a healthy one
         rm -f "$_cache_tmp"
+        echo "statusline: payload rejected (not a single JSON object); cache not updated" >&2
     fi
 else
     printf '%s' "$input" > "$_cache_tmp"
@@ -70,33 +73,33 @@ raw_cwd="$cwd"
 # Shorten cwd: $GH takes priority over $REPO, which takes priority over ~
 if [ -n "$cwd" ]; then
     if [ -n "${GH:-}" ] && [[ "$cwd" == "$GH"* ]]; then
-        cwd="\$GH${cwd#$GH}"
+        cwd="\$GH${cwd#"$GH"}"
     elif [ -n "${REPO:-}" ] && [[ "$cwd" == "$REPO"* ]]; then
-        cwd="\$REPO${cwd#$REPO}"
+        cwd="\$REPO${cwd#"$REPO"}"
     elif [[ "$cwd" == "$HOME"* ]]; then
-        cwd="~${cwd#$HOME}"
+        cwd="~${cwd#"$HOME"}"
     fi
 fi
 
 # ANSI color codes
-RESET='\033[0m'
-BOLD='\033[1m'
-DIM='\033[2m'
+RESET=$'\033[0m'
+BOLD=$'\033[1m'
+DIM=$'\033[2m'
 
 # Section colors
-COLOR_CWD='\033[38;5;75m'       # steel blue   — directory
-COLOR_MODEL='\033[38;5;141m'    # soft purple  — model name
-COLOR_CTX_OK='\033[38;5;114m'   # soft green   — context (healthy)
-COLOR_CTX_WARN='\033[38;5;214m' # amber        — context (>70% used)
-COLOR_CTX_CRIT='\033[38;5;203m' # soft red     — context (>90% used)
-COLOR_EFFORT='\033[38;5;180m'   # warm tan     — effort level
-COLOR_LIMIT_OK='\033[38;5;114m' # soft green   — rate limit (low usage)
-COLOR_LIMIT_WARN='\033[38;5;214m' # amber      — rate limit (>60% used)
-COLOR_LIMIT_CRIT='\033[38;5;203m' # soft red   — rate limit (>85% used)
-COLOR_DIM='\033[38;5;244m'      # grey         — secondary info
-COLOR_BRANCH='\033[38;5;183m'   # soft lavender — git branch
-COLOR_WORKTREE='\033[38;5;208m' # orange       — linked worktree marker
-COLOR_SEP='\033[38;5;238m'      # dark grey    — separator
+COLOR_CWD=$'\033[38;5;75m'       # steel blue   — directory
+COLOR_MODEL=$'\033[38;5;141m'    # soft purple  — model name
+COLOR_CTX_OK=$'\033[38;5;114m'   # soft green   — context (healthy)
+COLOR_CTX_WARN=$'\033[38;5;214m' # amber        — context (>70% used)
+COLOR_CTX_CRIT=$'\033[38;5;203m' # soft red     — context (>90% used)
+COLOR_EFFORT=$'\033[38;5;180m'   # warm tan     — effort level
+COLOR_LIMIT_OK=$'\033[38;5;114m' # soft green   — rate limit (low usage)
+COLOR_LIMIT_WARN=$'\033[38;5;214m' # amber      — rate limit (>60% used)
+COLOR_LIMIT_CRIT=$'\033[38;5;203m' # soft red   — rate limit (>85% used)
+COLOR_DIM=$'\033[38;5;244m'      # grey         — secondary info
+COLOR_BRANCH=$'\033[38;5;183m'   # soft lavender — git branch
+COLOR_WORKTREE=$'\033[38;5;208m' # orange       — linked worktree marker
+COLOR_SEP=$'\033[38;5;238m'      # dark grey    — separator
 
 SEP="${COLOR_SEP} | ${RESET}"
 
@@ -196,4 +199,7 @@ for part in "${parts[@]}"; do
     fi
 done
 
-printf "%b\n" "$result"
+# %s, not %b: the color variables hold real escape bytes (ANSI-C quoting),
+# so nothing needs interpreting — %b would mangle a cwd/branch containing \t
+# and truncate the whole line on \c
+printf "%s\n" "$result"
