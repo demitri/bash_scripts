@@ -60,7 +60,7 @@ install_file() {
         # user's own management scheme — writing through it would edit the
         # link target behind their back
         warn "$to is a symlink — not touched; manage it manually"
-        return 0
+        return 1
     fi
     if [ ! -e "$to" ]; then
         cp -p "$from" "$to" || die "copy of $from to $to failed"
@@ -130,6 +130,10 @@ else
     for f in "$DEST"/autocomplete/enabled/*; do
         [ -e "$f" ] || [ -L "$f" ] || continue   # empty glob
         name="$(basename "$f")"
+        case "$name" in
+            *sh) ;;
+            *) warn "enabled/$name will never load — the loader only sources names ending in 'sh'" ;;
+        esac
         if [ -L "$f" ]; then
             # -e follows the link: false means the target is missing
             [ -e "$f" ] || warn "enabled/$name is a broken symlink ($(readlink "$f")) — fix or remove it"
@@ -182,18 +186,21 @@ if [ -d "$CLAUDE_SRC" ]; then
     mkdir -p "$CLAUDE_DEST" || die "cannot create $CLAUDE_DEST"
 
     # CLAUDE.md syncs from the repo, but Claude Code's memory shortcut appends
-    # to the installed copy, so blind overwriting could revert memories. The
-    # last-installed copy (.CLAUDE.md.last) detects this: an installed file
-    # matching neither the repo version nor the last install holds local
-    # edits — leave it and warn (fold the edits into the repo to resume
-    # syncing). Otherwise it is unmodified and updates freely.
+    # to the installed copy, so blind overwriting could revert memories.
+    # .CLAUDE.md.last records the repo version last synced (or acknowledged):
+    # an unmodified installed copy (matching the repo version or .last) syncs
+    # freely; a locally-edited copy is never overwritten and warns ONCE per
+    # new repo version — the acknowledgment is recorded so the warning does
+    # not repeat and the exit code stays meaningful for automation.
     claude_md_last="$CLAUDE_DEST/.CLAUDE.md.last"
-    if [ -e "$CLAUDE_DEST/CLAUDE.md" ] \
-        && ! cmp -s "$CLAUDE_DEST/CLAUDE.md" "$CLAUDE_SRC/CLAUDE.md" \
-        && { [ ! -e "$claude_md_last" ] || ! cmp -s "$CLAUDE_DEST/CLAUDE.md" "$claude_md_last"; }; then
-        warn "CLAUDE.md has local edits (memories?) — not overwritten; fold them into the repo copy to resume syncing"
-    else
-        install_file "$CLAUDE_SRC/CLAUDE.md" "$CLAUDE_DEST/CLAUDE.md"
+    if [ ! -e "$CLAUDE_DEST/CLAUDE.md" ] \
+        || cmp -s "$CLAUDE_DEST/CLAUDE.md" "$CLAUDE_SRC/CLAUDE.md" \
+        || { [ -e "$claude_md_last" ] && cmp -s "$CLAUDE_DEST/CLAUDE.md" "$claude_md_last"; }; then
+        if install_file "$CLAUDE_SRC/CLAUDE.md" "$CLAUDE_DEST/CLAUDE.md"; then
+            cp -p "$CLAUDE_SRC/CLAUDE.md" "$claude_md_last" || die "writing $claude_md_last failed"
+        fi
+    elif [ ! -e "$claude_md_last" ] || ! cmp -s "$CLAUDE_SRC/CLAUDE.md" "$claude_md_last"; then
+        warn "CLAUDE.md has local edits (memories?) — not overwritten; merge them into the repo copy to resume syncing (warns again only when the repo copy changes)"
         cp -p "$CLAUDE_SRC/CLAUDE.md" "$claude_md_last" || die "writing $claude_md_last failed"
     fi
     install_file "$CLAUDE_SRC/statusline-command.sh" "$CLAUDE_DEST/statusline-command.sh"
