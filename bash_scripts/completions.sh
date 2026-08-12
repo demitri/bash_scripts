@@ -6,9 +6,9 @@
 # Two steps:
 #   1. Load the bash-completion framework so built-in completions register.
 #   2. Source every drop-in file in autocomplete/enabled/ (layered on top).
-#      Individual completions -- including the tar 2.17 hotfix -- live there as
-#      autocomplete_<name>.sh files, so adding/removing one never touches this
-#      file or _init.sh.
+#      A machine opts into a completion by symlinking it there from
+#      available/ (e.g. the tar 2.17 hotfix, on machines that enable it),
+#      so adding/removing one never touches this file or _init.sh.
 #
 # Note: 'source' only takes one argument; '*' does NOT expand the way you'd want
 # in a source line, which is why the drop-ins are sourced in an explicit loop.
@@ -28,7 +28,9 @@ if [[ -n "$BASH_VERSION" && $- == *i* ]]; then
         # (shopt -p exits 1 when the option is off — don't trip a set -e caller)
         _ng_state="$(shopt -p nullglob)" || :
         shopt -s nullglob
-        for f in "$DIR"/autocomplete/enabled/autocomplete*sh; do
+        # *sh, not autocomplete*sh: everything enabled/ holds must load
+        # (e.g. git-completion.bash.sh) — setup.sh installs by the same contract
+        for f in "$_BASH_SCRIPTS_DIR"/autocomplete/enabled/*sh; do
             source "$f"
         done
         eval "$_ng_state"
@@ -36,9 +38,9 @@ if [[ -n "$BASH_VERSION" && $- == *i* ]]; then
     fi
 
     # 3. fzf key bindings (CTRL-T, CTRL-R, ALT-C) + ** completion trigger.
-    #    Regenerate with: fzf --bash > "$DIR"/fzf-bindings.bash
+    #    Regenerate with: fzf --bash > "$_BASH_SCRIPTS_DIR"/fzf-bindings.bash
     #    (if-form so a missing file doesn't trip a set -e caller)
-    if [[ -r "$DIR"/fzf-bindings.bash ]]; then
-        source "$DIR"/fzf-bindings.bash
+    if [[ -r "$_BASH_SCRIPTS_DIR"/fzf-bindings.bash ]]; then
+        source "$_BASH_SCRIPTS_DIR"/fzf-bindings.bash
     fi
 fi
