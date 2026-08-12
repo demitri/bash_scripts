@@ -1,0 +1,37 @@
+# Tab-completion setup. Sourced from _init.sh.
+#
+# Interactive shells only -- completions are useless in non-interactive shells
+# and loading the framework there just costs startup time.
+#
+# Two steps:
+#   1. Load the bash-completion framework so built-in completions register.
+#   2. Source every drop-in file in autocomplete/enabled/ (layered on top).
+#      Individual completions -- including the tar 2.17 hotfix -- live there as
+#      autocomplete_<name>.sh files, so adding/removing one never touches this
+#      file or _init.sh.
+#
+# Note: 'source' only takes one argument; '*' does NOT expand the way you'd want
+# in a source line, which is why the drop-ins are sourced in an explicit loop.
+
+if [[ -n "$BASH_VERSION" && $- == *i* ]]; then
+    # 1. bash-completion framework
+    if [[ -r "/usr/local/bash-completion/etc/profile.d/bash_completion.sh" ]]; then
+        source /usr/local/bash-completion/etc/profile.d/bash_completion.sh
+    elif [[ -r "/etc/bash_completion" ]]; then
+        source /etc/bash_completion
+    fi
+
+    # 2. Custom / drop-in completions (must run after the framework above so
+    #    helpers like _comp_load are available to the drop-ins).
+    if shopt -q progcomp; then
+        shopt -s nullglob
+        for f in "$DIR"/autocomplete/enabled/autocomplete*sh; do
+            source "$f"
+        done
+        shopt -u nullglob
+    fi
+
+    # 3. fzf key bindings (CTRL-T, CTRL-R, ALT-C) + ** completion trigger.
+    #    Regenerate with: fzf --bash > "$DIR"/fzf-bindings.bash
+    [[ -r "$DIR"/fzf-bindings.bash ]] && source "$DIR"/fzf-bindings.bash
+fi

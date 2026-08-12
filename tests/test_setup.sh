@@ -107,12 +107,16 @@ out="$(run_setup 2>&1)"; rc=$?
 [ $rc -eq 0 ] && ok || bad "template-change warning repeated on next run: $out"
 
 # ------------------------------------------ _init.sh: empty enabled/, broken link
+# Completions load only in interactive shells (completions.sh guard), so the
+# glob behavior is exercised with bash -i.
 rm "$E"/autocomplete*
 err="$(HOME="$FAKEHOME" bash -c "source \"$FAKEHOME/.bash_scripts/_init.sh\"" 2>&1 >/dev/null)"
-case "$err" in *"No such file"*) bad "_init.sh errors on empty enabled/: $err" ;; *) ok ;; esac
+case "$err" in *"No such file"*) bad "_init.sh (non-interactive) errors: $err" ;; *) ok ;; esac
+err="$(HOME="$FAKEHOME" bash -ic "source \"$FAKEHOME/.bash_scripts/_init.sh\"" 2>&1 >/dev/null)"
+case "$err" in *"No such file"*) bad "_init.sh (interactive) errors on empty enabled/: $err" ;; *) ok ;; esac
 ln -s ../available/does_not_exist.sh "$E/autocomplete_broken.sh"
-err="$(HOME="$FAKEHOME" bash -c "source \"$FAKEHOME/.bash_scripts/_init.sh\"" 2>&1 >/dev/null)"
-case "$err" in *"broken autocomplete symlink"*) ok ;; *) bad "_init.sh silent on broken symlink" ;; esac
+err="$(HOME="$FAKEHOME" bash -ic "source \"$FAKEHOME/.bash_scripts/_init.sh\"" 2>&1 >/dev/null)"
+case "$err" in *"No such file"*|*"does_not_exist"*) ok ;; *) bad "broken symlink not surfaced: $err" ;; esac
 rm "$E/autocomplete_broken.sh"
 
 # ------------------------------------------------------------------- statusline

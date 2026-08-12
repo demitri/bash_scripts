@@ -1,44 +1,35 @@
 
 DIR=$HOME/.bash_scripts
 
-source $DIR/aliases.sh
-[ -f $DIR/aliases_local.sh ] && source $DIR/aliases_local.sh
-
-# Autocomplete — enabled/ contains only symlinks into available/
-# Note: 'source' only takes one argument, '*' doesn't expand as you would think here.
-# An unmatched glob leaves the literal pattern (neither file nor symlink): skip it.
-for f in "$DIR"/autocomplete/enabled/autocomplete*sh; do
-    if [ -e "$f" ]; then
-        source "$f"
-    elif [ -L "$f" ]; then
-        echo "warning: broken autocomplete symlink: $f" >&2
-    fi
-done
+# Tab-completion (framework + drop-in completions in autocomplete/enabled/)
+source "$DIR"/completions.sh
 
 # Environment variables
-source $DIR/environment.sh
-[ -f $DIR/environment_local.sh ] && source $DIR/environment_local.sh
+source "$DIR"/environment.sh
+[ -f "$DIR"/environment_local.sh ] && source "$DIR"/environment_local.sh
 
-source $DIR/functions.sh
-[ -f $DIR/functions_local.sh ] && source $DIR/functions_local.sh
+source "$DIR"/functions.sh
+[ -f "$DIR"/functions_local.sh ] && source "$DIR"/functions_local.sh
 
 # Paths
-source $DIR/path.sh
-[ -f $DIR/path_local.sh ] && source $DIR/path_local.sh
+source "$DIR"/path.sh
+[ -f "$DIR"/path_local.sh ] && source "$DIR"/path_local.sh
+
+# Aliases (sourced LAST on purpose): aliases are only needed for commands typed
+# interactively, and sourcing them before the config scripts above means those
+# scripts run with aliases active -- e.g. an aliased `grep` injecting `-n` once
+# corrupted nvm version parsing in environment.sh. Loading aliases here keeps all
+# config scripts running real, unaliased commands.
+source "$DIR"/aliases.sh
+[ -f "$DIR"/aliases_local.sh ] && source "$DIR"/aliases_local.sh
 
 # Prompt
 # (see for reference: http://bash-hackers.org/wiki/doku.php/scripting/terminalcodes )
-source $DIR/prompt.sh
-[ -f $DIR/prompt_local.sh ] && source $DIR/prompt_local.sh
-
-# enable bash-completions
-if [ -f "/usr/local/bash-completion/etc/profile.d/bash_completion.sh" ] ; then
-    source /usr/local/bash-completion/etc/profile.d/bash_completion.sh
-fi
+source "$DIR"/prompt.sh
+[ -f "$DIR"/prompt_local.sh ] && source "$DIR"/prompt_local.sh
 
 # Other Shell Stuff
 #
 # this enables path tab-completion when using environment variables
 #
 shopt -s direxpand
-
