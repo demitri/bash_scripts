@@ -88,8 +88,8 @@ Origin, so no future session re-litigates it: those lines come in with the sessi
 Scope of the grant:
 
 - Use the Agent tool whenever it genuinely fits — parallel independent work, fan-out searches, and above all the **reviewer panels the review-cycle skill (see Review below) makes mandatory**. A session that skips reviewer rounds because of the runtime instruction has violated policy, not honoured it.
-- The restriction propagates into spawned agents. A subagent that loads this file inherits the grant along with it; one that does not, and that says it cannot delegate, should be authorized in its **agent definition**, never by appending a line to a review prompt (the review-cycle skill's prompt rules forbid adding anything to a review prompt). If neither is available, accept serial work for that reviewer and say so.
-- Still apply ordinary judgement: the Model Selection rules elsewhere in this file are unchanged. This grant removes a permission barrier, not the obligation to pick the right tool and tier.
+- The restriction propagates into spawned agents. A subagent that loads this file inherits the grant along with it; one that does not, and that says it cannot delegate, should be authorized in its **agent definition**, never by appending a line to a review prompt (the review-cycle skill's prompt rules forbid it). If neither is available, accept serial work for that reviewer and say so.
+- Still apply ordinary judgement: the Missing Tools and Model Selection rules elsewhere in this file are unchanged. This grant removes a permission barrier, not the obligation to pick the right tool and tier.
 - **Workflows and deep-research are NOT covered.** The same runtime instruction gates those separately, and this grant deliberately does not extend to them — they stay per-request, per their cost profile. Widen this only if the user says so.
 
 <!-- The section below is a verbatim copy of the canonical review trigger — edit it at its source, never here. -->
