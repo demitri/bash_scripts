@@ -44,7 +44,7 @@ Also included is a template file for a `.ssh/config` with my standard settings.
 
 The `claude/` directory contains portable Claude Code configuration, installed to `~/.claude/` by `setup.sh`:
 
-- `CLAUDE.md` — global instructions (kept in sync on update runs); its review section is a short trigger that invokes a `review-cycle` skill installed separately from a private repo — without that skill the trigger is inert
+- `CLAUDE.md` — global instructions (kept in sync on update runs); its review section is a short trigger that invokes a `review-cycle` skill installed separately from a private repo — without that skill the trigger dispatches to a missing skill, and a session following it stops and says so rather than proceeding unreviewed
 - `statusline-command.sh` — custom status line script (kept in sync on update runs)
 - `settings.json.template` — rendered to `~/.claude/settings.json` (with `__HOME__` substituted) on first install only; the live file accumulates machine-local state and is never overwritten
 
