@@ -144,3 +144,108 @@ _comp_xfunc_scp_compgen_remote_files()
             "$_escape_replacement")
     _comp_compgen -R split -l -- "$_files"
 }
+
+# ---------------------------------------------------------------------------
+# Case-insensitive LOCAL file and HOST completion (same readline gate).
+#
+# Without this, `scp K<tab>` in ~/Downloads offers only names starting with
+# uppercase K (no kittenTag-*.dmg) and no hosts at all (kubernetes.* needs
+# a lowercase k): completion-ignore-case can only match candidates the
+# completer returns, and the framework filters them case-sensitively first.
+#
+#   * Local files: _comp_xfunc_scp_compgen_local_files (completions/ssh,
+#     loaded eagerly above) globs "$cur"* via _comp_expand_glob, which leaves
+#     nocaseglob as it found it. Wrapping it with nocaseglob on is enough.
+#     (rsync reuses this function, so it benefits too.)
+#   * Hosts: _comp_compgen_known_hosts__impl (main bash_completion file)
+#     filters with `compgen -W`, which matches case-sensitively even with
+#     nocasematch set (bash 5.3). The wrapper asks it for every host (empty
+#     host part) and does the prefix match in lowercase. The same generator
+#     serves ssh, sftp, rsync, ping and others, so they all get the
+#     ignore-case behavior.
+#
+# Both are wrappers around the framework's own functions (copied under a new
+# name at load time), not copies of their bodies, so a bash-completion
+# upgrade needs no re-diff for these two.
+
+# Copy function $1 to name $2 unless $1 already calls $2 (i.e. is our
+# wrapper: re-sourcing this file must not make the wrapper wrap itself).
+_scp_ic__save_original()
+{
+    declare -f "$1" | command grep -q -- "$2" && return 0
+    eval "$2 ()$(declare -f "$1" | command tail -n +2)"
+}
+
+if declare -F _comp_xfunc_scp_compgen_local_files >/dev/null; then
+    _scp_ic__save_original _comp_xfunc_scp_compgen_local_files _scp_ic__orig_local_files
+
+    _comp_xfunc_scp_compgen_local_files()
+    {
+        if ! _scp_remote_ignorecase_enabled; then
+            _scp_ic__orig_local_files "$@"
+            return
+        fi
+        local _had_nocaseglob="" _rc
+        shopt -q nocaseglob && _had_nocaseglob=set
+        shopt -s nocaseglob
+        _scp_ic__orig_local_files "$@"
+        _rc=$?
+        [[ $_had_nocaseglob ]] || shopt -u nocaseglob
+        return "$_rc"
+    }
+else
+    echo "${BASH_SOURCE[0]##*/}: _comp_xfunc_scp_compgen_local_files not defined" \
+        "by the framework (version changed?); local scp completion stays case-sensitive" >&2
+fi
+
+if declare -F _comp_compgen_known_hosts__impl >/dev/null; then
+    _scp_ic__save_original _comp_compgen_known_hosts__impl _scp_ic__orig_known_hosts_impl
+
+    # Fills the caller's `known_hosts` array, like the original.
+    _comp_compgen_known_hosts__impl()
+    {
+        _scp_remote_ignorecase_enabled || {
+            _scp_ic__orig_known_hosts_impl "$@"
+            return
+        }
+
+        # Parse with the original's optstring, only to find -p and CWORD.
+        local _flag _opt_prefix="" OPTIND=1 OPTARG="" OPTERR=0
+        while getopts ":ac46F:p:" _flag "$@"; do
+            [[ $_flag == p ]] && _opt_prefix=$OPTARG
+        done
+        # Malformed call: let the original report its own usage error.
+        if (($# != OPTIND)); then
+            _scp_ic__orig_known_hosts_impl "$@"
+            return
+        fi
+
+        local _cur=${!OPTIND} _user="" _host
+        if [[ $_cur == *@* ]]; then
+            _user=${_cur%@*}@
+            _host=${_cur#*@}
+        else
+            _host=$_cur
+        fi
+        # No letters (case is moot) or a colon (IPv6 / ltrim_colon path):
+        # the original's case-sensitive match is already right.
+        if [[ $_host != *[[:alpha:]]* || $_host == *:* ]]; then
+            _scp_ic__orig_known_hosts_impl "$@"
+            return
+        fi
+
+        _scp_ic__orig_known_hosts_impl "${@:1:OPTIND-1}" "$_user" || return
+
+        local _strip=$_opt_prefix$_user _i _entry
+        for _i in "${!known_hosts[@]}"; do
+            _entry=${known_hosts[_i]#"$_strip"}
+            [[ ${_entry,,} == "${_host,,}"* ]] || unset -v 'known_hosts[_i]'
+        done
+        known_hosts=("${known_hosts[@]}")
+        ((${#known_hosts[@]}))
+    }
+else
+    echo "${BASH_SOURCE[0]##*/}: _comp_compgen_known_hosts__impl not defined" \
+        "by the framework (version changed?); host completion stays case-sensitive" >&2
+fi
+unset -f _scp_ic__save_original
