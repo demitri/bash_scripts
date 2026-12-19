@@ -8,6 +8,13 @@ detail file.
 
 ---
 
+## scp completion + push decision — 2026-11-29
+
+scp ignore-case completion fixed (194ed4f); installed-copy drift recorded in `AI/installed-copy-drift.md`; branch bundled to `$GH/bash_scripts-dotfiles-restructure-2026-11-29.bundle`.
+**Pending:** PI yes/no on pushing `dotfiles-restructure` (46 commits) to the PUBLIC repo, then which drift items to port/delete.
+
+→ Details: [`2026-11-29-scp-completion-push-decision.md`](2026-11-29-scp-completion-push-decision.md)
+
 ## Claude config sync — 2026-06-30
 
 Stand up `bash_scripts/claude/` so `~/.claude` (CLAUDE.md + policy files, skills, settings) syncs across machines. **Detail file is missing** (only this summary survives); its locked decisions were: symlink install, `@import`-modular CLAUDE.md with `policies/*.md`, gitignored local-override layer, cross-machine CLAUDE.md consolidation deferred to the user's hands.

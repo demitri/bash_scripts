@@ -1,0 +1,14 @@
+#
+# This template can be used without modification. Make a copy and rename to "hosts",
+# then set the following environment variables and execute the command below:
+#
+# export SERVER_IP=192.168.1.100
+# export SERVER_USER=ubuntu
+# export SERVER_NAME=my-server
+# ansible-playbook -i inventory/hosts playbooks/server_setup.yml
+
+[servers]
+{{ lookup('env', 'SERVER_NAME') | default('new-server') }} ansible_host={{ lookup('env', 'SERVER_IP') }} ansible_user={{ lookup('env', 'SERVER_USER') | default('ubuntu') }}
+
+[all:vars]
+ansible_python_interpreter=/usr/bin/env python

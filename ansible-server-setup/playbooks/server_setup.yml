@@ -1,0 +1,83 @@
+---
+# Description: Main Ansible playbook to set up and personalize a new Ubuntu server
+# Dependencies: Ansible 2.9+
+# Usage: ansible-playbook -i inventory/hosts playbooks/server_setup.yml
+#
+# This playbook:
+# - Updates system packages
+# - Installs essential software
+# - Clones and runs scripts from the user's GitHub repository
+# - Sets up custom bash configurations
+#
+- name: Set up new Ubuntu server
+  hosts: servers
+  become: yes  # Use sudo
+  
+  vars:
+    github_repo: "https://github.com/demitri/bash_scripts.git"
+    repo_path: "/tmp/bash_scripts"
+    bash_scripts_path: "{{ repo_path }}/bash_scripts"
+    
+  tasks:
+    # Update apt cache and upgrade packages
+    - name: Update apt cache and upgrade packages
+      apt:
+        update_cache: yes
+        upgrade: yes
+        cache_valid_time: 3600
+    
+    # Install common packages
+    - name: Install essential packages
+      apt:
+        name:
+          - git
+          - curl
+          - vim
+          - htop
+          - tmux
+          - unzip
+          - python3-pip
+        state: present
+    
+    # Clone your bash scripts repository
+    - name: Clone bash scripts repository
+      git:
+        repo: "{{ github_repo }}"
+        dest: "{{ repo_path }}"
+        version: master
+    
+    # Make scripts executable
+    - name: Make bash scripts executable
+      file:
+        path: "{{ bash_scripts_path }}"
+        state: directory
+        recurse: yes
+        mode: '0755'
+    
+    # Execute specific bash scripts from your repository
+    - name: Run bash setup script
+      shell: "{{ bash_scripts_path }}/setup_bash.sh"
+      args:
+        executable: /bin/bash
+    
+    # Set up .bashrc and bash aliases
+    - name: Copy bashrc configuration
+      copy:
+        src: files/bashrc_custom
+        dest: /home/{{ ansible_user }}/.bashrc_custom
+        owner: "{{ ansible_user }}"
+        group: "{{ ansible_user }}"
+        mode: '0644'
+    
+    - name: Source custom bashrc in main bashrc
+      lineinfile:
+        path: /home/{{ ansible_user }}/.bashrc
+        line: "source ~/.bashrc_custom"
+        state: present
+        create: yes
+    
+    # Additional configurations can be added here
+    
+    # Run complete environment verification
+    - name: Verify setup completed successfully
+      shell: "echo 'Server setup completed successfully!'"

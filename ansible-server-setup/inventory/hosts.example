@@ -1,0 +1,11 @@
+# This template can be used by making a copy and renaming it to "hosts".
+# Edit the following details, replacing "IP_ADDRESS" and "USERNAME" below.
+
+[servers]
+# Format: server_name ansible_host=IP_ADDRESS ansible_user=USERNAME
+# Examples:
+# my-server ansible_host=192.168.1.100 ansible_user=ubuntu
+# aws-instance ansible_host=ec2-12-34-56-78.compute-1.amazonaws.com ansible_user=ubuntu
+
+[all:vars]
+ansible_python_interpreter=/usr/bin/env python
