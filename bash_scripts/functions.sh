@@ -38,10 +38,10 @@ giturl ()
 }
 
 #
-# Print the Host block for an ssh nickname as written in ~/.ssh/config.
+# Print the Host block for an ssh nickname as written in ~/.ssh/config (up to the next blank line).
 # Usage: sshconfig trillian2   (for the resolved config, use: ssh -G trillian2)
 #
 sshconfig ()
 {
-    awk -v h="$1" '/^[Hh]ost[ \t]/{p=0; for(i=2;i<=NF;i++) if($i==h) p=1} p' ~/.ssh/config
+    awk -v h="$1" '/^[Hh]ost[ \t]/{p=0; for(i=2;i<=NF;i++) if($i==h) p=1} /^[ \t]*$/{p=0} p' ~/.ssh/config
 }
